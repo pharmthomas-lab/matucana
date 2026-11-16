@@ -6,7 +6,7 @@
      dieser Seite, Supabase und dem ZXing-WASM. NACH JEDER AENDERUNG AM SKRIPT die Pruefsumme neu setzen:
      py -c "import sys; sys.path.insert(0, 'scripts'); import matucana; print(matucana.csp_aktualisieren('matucana/index.html'))"
      (tests\b2_server_test.py prueft, dass sie passt – sonst laeuft die App nicht). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Tv1BM/fcuCmWo4rHMbHBrYFeGMrIH7Y3mLiydcevKaw=' https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.5/ 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.5/; manifest-src 'self'; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Qq+Epn1oHnyNwB9qmJUGtiVhADD0r4NQAVPyPFniNp8=' https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.5/ 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.5/; manifest-src 'self'; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2e7d4f">
 <title>Matucana · ScienceHub</title>
@@ -293,6 +293,13 @@
   <div id="g-liste"></div>
 </main>
 
+<!-- Thelocactus: Geraete im Fernbetrieb (TL-11, ab Maurice 0.029, nur Admins) -->
+<main id="steuerung" class="versteckt">
+  <div class="klein" style="margin-bottom:10px">Geräte im Fernbetrieb: Zustand, Batch und Alarme. Aus der Ferne gibt es nur Anhalten, Standby und Not-Aus – jeweils mit Grund und Passwort.</div>
+  <div id="st-meldung"></div>
+  <div id="st-liste"></div>
+</main>
+
 <div id="scanner" class="versteckt">
   <video id="video" playsinline muted></video>
   <div class="klein" id="scan-text">Code in den Rahmen halten</div>
@@ -307,7 +314,7 @@
 <footer>
   <div class="knopfreihe" style="justify-content:center"><span id="abmelden-zeile" class="versteckt"><button class="leise" id="abmelden">Abmelden</button></span>
     <button class="leise" id="sprache" type="button">🇬🇧 English</button></div>
-  <div style="margin-top:10px">Matucana · Schnittstelle <span id="version">Maurice 0.028</span> · ScienceHub, CAU Kiel</div>
+  <div style="margin-top:10px">Matucana · Schnittstelle <span id="version">Maurice 0.032</span> · ScienceHub, CAU Kiel</div>
 </footer>
 
 <!-- Scanner fuer QR, DataMatrix (GS1) und Strichcodes, auch auf dem iPhone (zxing-cpp als zxing-wasm, MIT-Lizenz) -->
@@ -315,7 +322,7 @@
         integrity="sha256-Io5tjMuEHFRDhu6v1fGClNPkqg56ogQZvFGgAJudPBc=" crossorigin="anonymous"></script>
 <script>
 "use strict";
-const VERSION = "Maurice 0.028";   // 0.028: Wareneingang uebernimmt Hersteller-Links (QR mit Internet-Adresse) ohne Rueckfrage, Artikelnummer und Charge aus der Adresse; 0.027: Kachel Proben-Inventur (OB-8): Lagerort scannen/waehlen, Proben scannen, Vergleich, Ergebnis senden (fehlend/falsch abgelegt/unbekannt, Lagerort uebernehmen); 0.026: DC-Foto mit Fuehrung (M-1): Skizze vor der Aufnahme, Ecken antippen/vorschlagen mit Einblendung, Entzerren, Start/Front/Bahnen ziehen, Proben je Bahn, Geometrie an dc_foto_hochladen, ohne Netz in die Warteschlange; 0.025: Inhaltsrichtlinie (CSP) – nur dieses Skript, ZXing und die Supabase-Adresse; gemerkte Anmeldung hoechstens 14 Tage (S-12); 0.024: Abmelden auch beim Server (/auth/v1/logout), Zwischenstaende im Handy loeschen, wartende Meldungen nur nach Rueckfrage verwerfen (M-2/M-3, Testbericht 08.11.2026); 0.023: Was ist leer? auch bald knappe Artikel (Verbrauchsprognose); 0.022: Kachel „Was ist leer?“ (E-8, SP 1); 0.021: GS1 Digital Link, fremde Adressen nur nach Rueckfrage; 0.019: Proben ohne Etikett – fremden Code zuordnen, neue Probe anlegen (F3); 0.018: Scanner zxing-cpp (WASM) statt ZXing-JS, hohe Aufloesung mit Fokus/Zoom, „Foto statt Video“ fuer kleine Codes; 0.017: Wareneingang auch fuer vergangene Bestellungen (noch nicht im Bestand, Suche, Scan); 0.016: Kachel Wareneingang (Lieferung per Scan bestaetigen, Teillieferung, Artikel waehlen/anlegen); 0.015: Gebinde ohne Etikett per Hersteller-Code erfassen (zuordnen oder neu anlegen), fremde Codes abgewiesen, Englisch umschaltbar; 0.014: Einheit nur als Text (A8), ZXing mit Pruefsumme (SRI)
+const VERSION = "Maurice 0.032";   // 0.031: F1-19 (Codepruefung 14.11.2026) – Inventur zeigt gescannte leere/entsorgte Gebinde ohne Knoepfe (Server lehnt ab); 0.030: F1-3 (Codepruefung 14.11.2026) – Offline-Puffer verwirft nur fachliche Ablehnungen des Servers, bei Server-/Anmeldefehlern bleiben die Meldungen gespeichert; F1-2: Fernbefehl-Signatur prueft der Server ueber amr; 0.029: Kachel Gerätesteuerung (TL-11, nur Admins): Geräte im Fernbetrieb mit Zustand, Batch-Fortschritt und Alarmen, Alarm quittieren, Anhalten/Standby/Not-Aus mit Grund und Passwort-Neueingabe, Ton bei neuem Alarm; 0.028: Wareneingang uebernimmt Hersteller-Links (QR mit Internet-Adresse) ohne Rueckfrage, Artikelnummer und Charge aus der Adresse; 0.027: Kachel Proben-Inventur (OB-8): Lagerort scannen/waehlen, Proben scannen, Vergleich, Ergebnis senden (fehlend/falsch abgelegt/unbekannt, Lagerort uebernehmen); 0.026: DC-Foto mit Fuehrung (M-1): Skizze vor der Aufnahme, Ecken antippen/vorschlagen mit Einblendung, Entzerren, Start/Front/Bahnen ziehen, Proben je Bahn, Geometrie an dc_foto_hochladen, ohne Netz in die Warteschlange; 0.025: Inhaltsrichtlinie (CSP) – nur dieses Skript, ZXing und die Supabase-Adresse; gemerkte Anmeldung hoechstens 14 Tage (S-12); 0.024: Abmelden auch beim Server (/auth/v1/logout), Zwischenstaende im Handy loeschen, wartende Meldungen nur nach Rueckfrage verwerfen (M-2/M-3, Testbericht 08.11.2026); 0.023: Was ist leer? auch bald knappe Artikel (Verbrauchsprognose); 0.022: Kachel „Was ist leer?“ (E-8, SP 1); 0.021: GS1 Digital Link, fremde Adressen nur nach Rueckfrage; 0.019: Proben ohne Etikett – fremden Code zuordnen, neue Probe anlegen (F3); 0.018: Scanner zxing-cpp (WASM) statt ZXing-JS, hohe Aufloesung mit Fokus/Zoom, „Foto statt Video“ fuer kleine Codes; 0.017: Wareneingang auch fuer vergangene Bestellungen (noch nicht im Bestand, Suche, Scan); 0.016: Kachel Wareneingang (Lieferung per Scan bestaetigen, Teillieferung, Artikel waehlen/anlegen); 0.015: Gebinde ohne Etikett per Hersteller-Code erfassen (zuordnen oder neu anlegen), fremde Codes abgewiesen, Englisch umschaltbar; 0.014: Einheit nur als Text (A8), ZXing mit Pruefsumme (SRI)
 const FOTO_PX = 2400;   // laengste Kante nach dem Verkleinern
 const ANMELDUNG_TAGE = 14;   // S-12: so lange bleibt man auf dem Handy angemeldet (danach Passwort neu, der Passwort-Manager hilft)
 let K = null;           // {url, apikey} aus konfig.json
@@ -333,6 +340,7 @@ const KACHELN = [
   { id: "pinventur", sym: "🗃", titel: "Proben-Inventur", prog: "Obregonia", farbe: "#2e7d32" },
   { id: "dc", sym: "📷", titel: "DC-Foto", prog: "Rhipsalis", farbe: "#5d8a2e" },
   { id: "geraete", sym: "📅", titel: "Wer misst heute?", prog: "Geräte (openIRIS)", farbe: "#1f4e9c" },
+  { id: "steuerung", sym: "🎛", titel: "Gerätesteuerung", prog: "Thelocactus", farbe: "#1a4a35", nurAdmin: true },
 ];
 const SEITEN = ["anmeldung", "menu", ...KACHELN.map(k => k.id)];
 
@@ -340,7 +348,9 @@ function meldung(ziel, text, art) {
   $(ziel).innerHTML = text ? `<div class="meldung ${art || "ok"}"></div>` : "";
   if (text) $(ziel).firstChild.textContent = text;
 }
-const merken = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+// FF1-1 (Fehlermanagement 15.11.2026, Maurice 0.032): merken meldet, ob geschrieben wurde (true/false) – vorher schluckte es
+// QuotaExceededError (Handy-Speicher voll), und der Puffer zeigte trotzdem „Ohne Netz gespeichert“.
+const merken = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch (e) { return false; } };
 const lesen = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 function speichern() { merken("matucana_sitzung", sitzung ? JSON.stringify(sitzung) : null); }
 
@@ -354,7 +364,9 @@ async function auth(art, body) {
   const r = await netz(`${K.url}/auth/v1/token?grant_type=${art}`, {
     method: "POST", headers: { apikey: K.apikey, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || `Anmeldung fehlgeschlagen (${r.status})`);
+  // F1-3: Fehler beim Anmelden/Erneuern tragen status und anmeldung – der Offline-Puffer behaelt seine Meldungen dann
+  if (!r.ok) throw Object.assign(new Error(j.error_description || j.msg || j.message || `Anmeldung fehlgeschlagen (${r.status})`),
+                                 { status: r.status, anmeldung: true });
   sitzung = { access_token: j.access_token, refresh_token: j.refresh_token, laeuft_ab: Date.now() + (j.expires_in || 3600) * 1000,
               seit: art === "password" ? Date.now() : ((sitzung && sitzung.seit) || Date.now()) };
   speichern();
@@ -370,9 +382,14 @@ async function rpc(funktion, argumente) {
   if (!r.ok) {
     const text = (j && (j.message || j.msg)) || `Fehler ${r.status}`;
     if (r.status === 401) { abmelden(); }
-    throw new Error(text);
+    throw Object.assign(new Error(text), { status: r.status, code: (j && j.code) || "" });   // F1-3: Status und PostgreSQL-Code fuer den Puffer
   }
   return j;
+}
+// F1-3: fachliche Ablehnung (Funktion hat die Meldung geprueft und abgelehnt, z. B. Gebinde inzwischen leer) – nur dann faellt eine
+// gepufferte Meldung heraus. Server-/Netzstoerungen (5xx, 408, 429), abgelaufene Anmeldung (401) und Fehler beim Erneuern behalten sie.
+function fachlichAbgelehnt(e) {
+  return !e.offline && !e.anmeldung && [400, 403, 409].includes(e.status) && /^(P0001|22|23|42501)/.test(e.code || "");
 }
 
 // Letzter Stand fuers Lesen ohne Netz (Bestand, Lagerorte, Inventurlisten): je Schluessel im Handy gemerkt
@@ -412,12 +429,14 @@ function gebindeImStand(gid) {   // Gebinde aus dem gemerkten Bestand bzw. den I
 const PUFFER = "matucana_puffer";
 let pufferLaeuft = false, pufferFehler = [];
 function puffer() { try { return JSON.parse(lesen(PUFFER) || "[]"); } catch (e) { return []; } }
-function pufferSchreiben(l) { merken(PUFFER, l.length ? JSON.stringify(l) : null); pufferLeiste(); }
+function pufferSchreiben(l) { const ok = merken(PUFFER, l.length ? JSON.stringify(l) : null); pufferLeiste(); return ok; }
+// FF1-1 (Fehlermanagement 15.11.2026): pufferAuf -> true nur, wenn die Meldung nachgelesen im Puffer steht (wie beim DC-Foto)
 function pufferAuf(funktion, argumente, text) {
-  const l = puffer();
+  const l = puffer(), vorher = l.length;
   l.push({ funktion, argumente, text, zeit: new Date().toISOString(), wer: ich ? ich.name : "" });
-  pufferSchreiben(l);
+  return pufferSchreiben(l) && puffer().length > vorher;
 }
+const NICHT_GESPEICHERT = "Nicht gespeichert – der Speicher des Handys ist voll. Die Eingabe bleibt stehen: bitte mit Netz noch einmal senden.";
 function pufferLeiste() {
   const z = $("puffer-leiste"); if (!z) return;
   const eigene = puffer().filter(x => !ich || x.wer === ich.name);
@@ -446,6 +465,9 @@ async function pufferSenden(vonHand) {
       try { await rpc(x.funktion, arg); }
       catch (e) {
         if (e.offline) { if (vonHand) pufferFehler = ["Noch immer kein Netz – die Meldungen bleiben gespeichert."]; break; }
+        if (!fachlichAbgelehnt(e)) {   // F1-3: Stoerung – Meldung behalten, Rest spaeter senden (nach 401 ist ich = null: Schleife endet)
+          pufferFehler = [`Server gerade nicht erreichbar – die Meldungen bleiben gespeichert. (${e.message})`]; break;
+        }
         pufferFehler.push(`${x.text}: ${e.message}`);
       }
       pufferSchreiben(puffer().filter(y => !(y.zeit === x.zeit && y.funktion === x.funktion && y.text === x.text)));
@@ -472,6 +494,7 @@ function kachelnZeichnen() {
   const z = $("kacheln"), zuletzt = lesen("matucana_kachel");
   z.innerHTML = "";
   for (const k of KACHELN) {
+    if (k.nurAdmin && !(ich && ich.rolle === "admin")) continue;   // Gerätesteuerung nur fuer Admins (prueft auch der Server)
     const b = document.createElement("button"); b.type = "button"; b.className = "kachel" + (k.id === zuletzt ? " zuletzt" : "");
     b.style.setProperty("--k", k.farbe);
     b.innerHTML = '<div class="oben"><span class="sym"></span><span class="t"></span></div><div class="n"></div>';
@@ -980,8 +1003,10 @@ $("melden").onclick = async () => {
     if (!e.offline) { meldung("verbrauch-meldung", e.message, "fehler"); return; }
     // E-6: ohne Netz merken und spaeter senden; die Anzeige rechnet den Rest schon ab
     const g = gewaehlt.g, a = gewaehlt.a;
-    pufferAuf("verbrauch_melden", { geb_id: g.geb_id, menge: m, bemerkung: $("bemerkung").value },
-              `${a.name}, ${g.behaelter || "Gebinde"}: −${zahl(m)} ${a.einheit || ""}`.trim());
+    if (!pufferAuf("verbrauch_melden", { geb_id: g.geb_id, menge: m, bemerkung: $("bemerkung").value },
+                   `${a.name}, ${g.behaelter || "Gebinde"}: −${zahl(m)} ${a.einheit || ""}`.trim())) {
+      meldung("verbrauch-meldung", NICHT_GESPEICHERT, "fehler"); return;   // FF1-1: Menge/Bemerkung bleiben im Formular, Rest unveraendert
+    }
     g.menge = Math.max(0, (g.menge || 0) - m);
     meldung("verbrauch-meldung", "Ohne Netz gespeichert – wird gesendet, sobald das Handy wieder Netz hat.", "ok");
     $("menge").value = ""; $("bemerkung").value = "";
@@ -1052,8 +1077,10 @@ function invKarte(g) {
       const m = d.querySelector(".m"); m.id = "m-" + g.geb_id;
       if (!e.offline) { meldung(m.id, e.message, "fehler"); return; }
       // E-6: ohne Netz merken; gezaehlt wird beim Senden mit der Zeit der Erfassung in der Bemerkung
-      pufferAuf("inventur_melden", { geb_id: g.geb_id, ergebnis, menge: menge ?? null, bemerkung: "" },
-                `${g.name}, ${g.behaelter || "Gebinde"}: ${ergebnis}` + (menge != null ? ` ${zahl(menge)} ${g.einheit || ""}` : ""));
+      if (!pufferAuf("inventur_melden", { geb_id: g.geb_id, ergebnis, menge: menge ?? null, bemerkung: "" },
+                     `${g.name}, ${g.behaelter || "Gebinde"}: ${ergebnis}` + (menge != null ? ` ${zahl(menge)} ${g.einheit || ""}` : ""))) {
+        meldung(m.id, NICHT_GESPEICHERT, "fehler"); return;   // FF1-1: Karte bleibt offen, Eingabe bleibt stehen
+      }
       d.classList.add("erledigt"); ein.classList.add("versteckt");
       meldung(m.id, "Ohne Netz gespeichert – wird gesendet, sobald das Handy wieder Netz hat.", "ok");
     }
@@ -1061,6 +1088,13 @@ function invKarte(g) {
   for (const [text, fn, klasse] of [["✓ stimmt", () => melden("stimmt"), "ja"], ["Menge …", () => { ein.classList.toggle("versteckt"); ein.querySelector("input").focus(); }, ""],
                                     ["leer", () => melden("leer"), ""], ["fehlt", () => melden("fehlt"), ""]]) {
     const b = document.createElement("button"); b.type = "button"; b.textContent = text; if (klasse) b.className = klasse; b.onclick = fn; akt.appendChild(b);
+  }
+  // F1-19 (Codepruefung 14.11.2026, Maurice 0.031): ein gescanntes leeres/entsorgtes Gebinde nur anzeigen – keine Inventur darauf
+  // (der Server lehnt sie ebenfalls ab); Korrektur in Parodia
+  if (g.status && !["voll", "angebrochen"].includes(g.status)) {
+    akt.classList.add("versteckt");
+    const x = d.querySelector(".m"), hm = document.createElement("div");   // Karte haengt noch nicht im Dokument: nicht ueber meldung()/id
+    hm.className = "meldung fehler"; hm.textContent = `Das Gebinde ist schon als „${g.status}“ gemeldet.`; x.appendChild(hm);
   }
   // A8 (Codepruefung 30.10.2026, ab Maurice 0.014): die Einheit kommt aus der Datenbank – nur als Text, nie als HTML einsetzen
   ein.innerHTML = '<label></label><div class="knopfreihe"><input type="number" inputmode="decimal" min="0" step="any">' +
@@ -1579,6 +1613,137 @@ async function buchungenZeigen() {
   } catch (e) { z.innerHTML = ""; const m = document.createElement("div"); m.id = "g-meldung"; z.appendChild(m); meldung("g-meldung", e.message, "fehler"); }
 }
 
+// ---- Gerätesteuerung (Thelocactus TL-11, ab Maurice 0.029, nur Admins): Geraete im Fernbetrieb mit Zustand, Batch und Alarmen. Alle 20 s
+// neu, solange die Seite offen ist; ein neuer offener Alarm klingelt/vibriert. Befehle (nur Anhalten, Standby, Not-Aus) mit Grund und
+// Passwort: die App meldet neu an (frisches Token = Signatur), der Server nimmt nur Tokens, die hoechstens 5 min alt sind.
+const ST_BEFEHLE = { anhalten: "⏸ Nach dem Lauf anhalten", standby: "🌙 Standby", not_aus: "⛔ Not-Aus" };
+const ST_STUFE = { 1: "Stufe 1 – Bediener", 2: "Stufe 2 – Vertretung", 3: "Stufe 3 – Standby ausgelöst" };
+const ST_STATUS = { offen: "wartet auf das Gerät", ausgefuehrt: "ausgeführt", abgelehnt: "abgelehnt", abgelaufen: "verfallen" };
+const ST_ZUSTAND = { getrennt: "getrennt", aus: "aus", aufwaermen: "aufwärmen", bereit: "bereit", laeuft: "läuft", fehler: "Fehler", wartung: "Wartung" };
+let stUhr = null, stEmail = "", stOffen = null;
+let stGesehen = new Set((() => { try { return JSON.parse(lesen("matucana_st_alarme") || "[]"); } catch (e) { return []; } })());
+oeffnen.steuerung = () => {
+  stLaden(false);
+  if (stUhr) clearInterval(stUhr);
+  stUhr = setInterval(() => {
+    if ($("steuerung").classList.contains("versteckt")) { clearInterval(stUhr); stUhr = null; return; }
+    if (!stOffen) stLaden(true);   // nicht neu zeichnen, waehrend ein Befehl eingegeben wird
+  }, 20000);
+};
+function stEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function stTon() {
+  try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) {}
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator();
+    o.frequency.value = 880; o.connect(a.destination); o.start(); o.stop(a.currentTime + 0.6);
+  } catch (e) {}
+}
+const stZahl = (v, n) => (v === null || v === undefined || v === "") ? "–" : Number(v).toFixed(n).replace(".", ",");
+function stAlter(s) { return s < 90 ? `vor ${s} s` : s < 5400 ? `vor ${Math.round(s / 60)} min` : `vor ${Math.round(s / 3600)} h`; }
+
+async function stLaden(still) {
+  const z = $("st-liste");
+  if (!still) z.innerHTML = '<div class="klein">Lade …</div>';
+  let r;
+  try { r = await rpc("geraete_fern_lesen"); }
+  catch (e) { meldung("st-meldung", e.message, "fehler"); if (!still) z.innerHTML = ""; return; }
+  stEmail = r.email || "";
+  if (!still) meldung("st-meldung", "");
+  z.innerHTML = "";
+  if (!r.geraete.length) { z.appendChild(stEl("div", "karte klein", "Kein Gerät im Fernbetrieb. In Thelocactus am Geräte-PC „Fernbetrieb“ einschalten.")); return; }
+  let klingeln = false;
+  for (const g of r.geraete) {
+    const d = g.daten || {}, k = stEl("div", "karte");
+    k.appendChild(stEl("b", "", g.name || g.geraet));
+    const alt = g.alter_s || 0, still_ = alt > 120;
+    const kopf = stEl("div", "klein", `gemeldet ${stAlter(alt)}` + (d.simulation ? " · Simulation" : "") + (g.bediener ? ` · Bediener ${g.bediener}` : ""));
+    if (still_) kopf.style.color = "var(--rot)";
+    k.appendChild(kopf);
+    if (d.fernbetrieb && d.fernbetrieb.an === false) k.appendChild(stEl("div", "meldung fehler", "Fernbetrieb am Geräte-PC ausgeschaltet."));
+    else if (still_) k.appendChild(stEl("div", "meldung fehler", "Das Gerät meldet sich nicht mehr – Befehle kämen nicht an."));
+    const p = d.pumpe || {}, of = d.ofen || {}, b = d.batch, l = d.lauf;
+    const zeilen = [["Zustand", ST_ZUSTAND[d.zustand] || d.zustand || "–"],
+                    ["Pumpe", p.an ? `${stZahl(p.druck, 0)} bar · ${stZahl(p.fluss, 3)} mL/min · ${stZahl(p.b, 0)} % B` : "aus"],
+                    ["Lampe", d.lampe || "–"], ["Ofen", `${stZahl(of.temp, 1)} °C` + (of.soll !== undefined && of.soll !== null ? ` · Soll ${stZahl(of.soll, 1)} °C` : "")]];
+    if (b) zeilen.push(["Batch", (b.aktiv ? `${b.fertig} von ${b.gesamt} Läufen` : (b.text || "beendet")) + (b.anhalten ? " · hält nach dem Lauf an" : "")]);
+    if (l) zeilen.push(["Lauf", [l.probe, l.phase].filter(Boolean).join(" · ")]);
+    if (d.letzter_lauf) zeilen.push(["Letzter Lauf", d.letzter_lauf]);
+    for (const [a, w] of zeilen) { const zz = stEl("div", "zeile"); zz.appendChild(stEl("span", "", a)); zz.appendChild(stEl("span", "r", w)); k.appendChild(zz); }
+    for (const a of g.alarme || []) {
+      const offen = !a.quittiert_am, box = stEl("div", "meldung " + (offen ? "fehler" : "ok"));
+      box.appendChild(stEl("div", "", `${offen ? "🔔" : "✓"} ${(a.zeit || "").slice(11, 16)} · ${ST_STUFE[a.stufe] || a.stufe}`));
+      box.appendChild(stEl("div", "klein", a.text || ""));
+      if (a.massnahme) box.appendChild(stEl("div", "klein", a.massnahme));
+      if (offen) {
+        if (!stGesehen.has(a.alarm_id)) { stGesehen.add(a.alarm_id); klingeln = true; }
+        const q = stEl("button", "leise", "✓ Quittieren"); q.type = "button"; q.style.marginTop = "6px";
+        q.onclick = async () => {
+          q.disabled = true;
+          try { await rpc("alarm_quittieren", { alarm_id: a.alarm_id }); stLaden(true); }
+          catch (e) { meldung("st-meldung", e.message, "fehler"); q.disabled = false; }
+        };
+        box.appendChild(q);
+      } else box.appendChild(stEl("div", "klein", `quittiert von ${a.quittiert_von || "?"} ${(a.quittiert_am || "").slice(11, 16)}`));
+      k.appendChild(box);
+    }
+    const reihe = stEl("div", "knopfreihe"); reihe.style.marginTop = "12px"; reihe.style.flexWrap = "wrap";
+    const form = stEl("div", "versteckt");
+    for (const [bef, text] of Object.entries(ST_BEFEHLE)) {
+      const kn = stEl("button", "leise", text); kn.type = "button"; kn.disabled = still_;
+      if (bef === "not_aus") { kn.style.color = "var(--rot)"; kn.style.borderColor = "var(--rot)"; }
+      kn.onclick = () => stFormular(form, g, bef);
+      reihe.appendChild(kn);
+    }
+    k.appendChild(reihe); k.appendChild(form);
+    const bs = g.befehle || [];
+    if (bs.length) {
+      k.appendChild(stEl("div", "gruppe", "Letzte Befehle"));
+      for (const x of bs) k.appendChild(stEl("div", "klein", `${(x.zeit || "").slice(11, 16)} ${ST_BEFEHLE[x.befehl] || x.befehl} · ${x.person || ""} · ${ST_STATUS[x.status] || x.status}`
+                                                                  + (x.ergebnis ? ` – ${x.ergebnis}` : "")));
+    }
+    z.appendChild(k);
+  }
+  merken("matucana_st_alarme", JSON.stringify([...stGesehen].slice(-200)));
+  if (klingeln) stTon();
+}
+
+function stFormular(form, g, befehl) {
+  for (const f of $("st-liste").querySelectorAll(".inv")) { f.className = "versteckt"; f.innerHTML = ""; }   // nur ein Formular zugleich
+  stOffen = befehl;
+  form.innerHTML = ""; form.classList.remove("versteckt"); form.className = "inv";
+  form.appendChild(stEl("b", "", `${ST_BEFEHLE[befehl]} – ${g.name || g.geraet}`));
+  const lg = stEl("label", "", "Grund"); const grund = stEl("input"); grund.type = "text"; grund.maxLength = 500; grund.id = "st-grund"; lg.htmlFor = "st-grund";
+  const lp = stEl("label", "", "Signatur: Passwort neu eingeben"); const pw = stEl("input"); pw.type = "password"; pw.autocomplete = "current-password";
+  pw.id = "st-passwort"; lp.htmlFor = "st-passwort";
+  const reihe = stEl("div", "knopfreihe"); reihe.style.marginTop = "10px";
+  const ok = stEl("button", "haupt halb", "Senden"); ok.type = "button";
+  const ab = stEl("button", "haupt halb hell", "Abbrechen"); ab.type = "button";
+  const m = stEl("div"); m.id = "st-form-meldung";
+  ab.onclick = () => { stOffen = null; form.className = "versteckt"; form.innerHTML = ""; };
+  ok.onclick = async () => {
+    if (!grund.value.trim()) { meldung("st-form-meldung", "Bitte einen Grund angeben.", "fehler"); return; }
+    if (!pw.value) { meldung("st-form-meldung", "Bitte das Passwort eingeben.", "fehler"); return; }
+    if (!stEmail) { meldung("st-form-meldung", "Zum Konto ist keine E-Mail-Adresse hinterlegt – Neuanmeldung nicht möglich.", "fehler"); return; }
+    if (befehl === "not_aus" && !confirm(en("Not-Aus: Lauf beenden, Pumpe aus, Aufnahme und Autosampler stoppen. Wirklich?"))) return;
+    ok.disabled = true;
+    try {
+      await auth("password", { email: stEmail, password: pw.value });   // frisches Token = Signatur (Server prueft das Alter)
+      pw.value = "";
+      await rpc("geraet_befehl", { geraet: g.geraet, befehl, grund: grund.value.trim() });
+      stOffen = null; form.className = "versteckt"; form.innerHTML = "";
+      meldung("st-meldung", "Befehl gesendet – Thelocactus führt ihn in wenigen Sekunden aus.", "ok");
+      setTimeout(() => stLaden(true), 7000);
+    } catch (e) {
+      pw.value = "";
+      meldung("st-form-meldung", e.message === "Invalid login credentials" ? "Passwort stimmt nicht – nichts gesendet." : e.message, "fehler");
+      ok.disabled = false;
+    }
+  };
+  for (const x of [lg, grund, lp, pw]) form.appendChild(x);
+  reihe.appendChild(ok); reihe.appendChild(ab); form.appendChild(reihe); form.appendChild(m);
+  grund.focus();
+}
+
 // ---- Proben-Inventur (Obregonia, OB-8, ab Maurice 0.027): Lagerort scannen oder waehlen, dann die Proben dort scannen (der Scanner
 // startet nach jedem Treffer neu, bis „Abbrechen“). Vergleich vorab im Handy mit der Liste des Servers (proben_inventur_liste);
 // „Ergebnis senden“ (proben_inventur_melden) prueft alle Codes im Server und traegt Verlauf und Protokoll ein.
@@ -2090,9 +2255,8 @@ async function dcHochladen(mitFuehrung) {
   } catch (e) {
     if (e.offline) {
       arg.titel = titel || `Smartphone ${standText(Date.now())}`;
-      const vorher = puffer().length;
-      pufferAuf("dc_foto_hochladen", arg, `DC-Foto ${arg.titel}`);
-      if (puffer().length > vorher) { dcFertig("Ohne Netz gespeichert – wird gesendet, sobald das Handy wieder Netz hat."); return; }
+      // FF1-1 (Fehlermanagement 15.11.2026): pufferAuf prueft selbst nach
+      if (pufferAuf("dc_foto_hochladen", arg, `DC-Foto ${arg.titel}`)) { dcFertig("Ohne Netz gespeichert – wird gesendet, sobald das Handy wieder Netz hat."); return; }
       meldung(ziel, "Das Foto passt nicht mehr in den Speicher des Handys – bitte mit Netz noch einmal „Hochladen“ tippen.", "fehler");
     } else meldung(ziel, e.message, "fehler");
     knopf.disabled = false;
@@ -2166,6 +2330,7 @@ const EN = {
   "Bestellt": "Ordered", "Offen (noch nicht als bestellt markiert)": "Open (not yet marked as ordered)",
   "Keine Verbindung zum Server – das Handy ist offline.": "No connection to the server – the phone is offline.",
   "Ohne Netz gespeichert – wird gesendet, sobald das Handy wieder Netz hat.": "Saved without network – will be sent as soon as the phone is online again.",
+  "Nicht gespeichert – der Speicher des Handys ist voll. Die Eingabe bleibt stehen: bitte mit Netz noch einmal senden.": "Not saved – the phone's storage is full. Your entry is kept: please send it again when online.",   // FF1-1
   "Offline – Angaben aus dem zuletzt geladenen Bestand.": "Offline – data from the last loaded stock.",
   "Ohne Netz: dieses Gebinde ist im Handy nicht gemerkt – einmal mit Netz „📋 Liste“ öffnen.":
     "No network: this container is not stored on the phone – open “📋 List” once while online.",
@@ -2258,9 +2423,36 @@ const EN = {
   "Lagerort der falsch abgelegten Proben auf diesen Lagerort setzen": "Set the location of misplaced samples to this location", "✓ Ergebnis senden": "✓ Send result",
   "Nicht gefunden": "Not found", "Falsch abgelegt": "Misplaced", "Unbekannte Codes": "Unknown codes", "Kein Lagerort angegeben.": "No location given.",
   "Höchstens 2000 Codes auf einmal.": "At most 2000 codes at once.",
+  // Gerätesteuerung (TL-11, ab Maurice 0.029)
+  "Gerätesteuerung": "Instrument control", "Thelocactus": "Thelocactus",
+  "Geräte im Fernbetrieb: Zustand, Batch und Alarme. Aus der Ferne gibt es nur Anhalten, Standby und Not-Aus – jeweils mit Grund und Passwort.":
+    "Instruments in remote mode: state, batch and alarms. Remotely there is only pause, standby and emergency stop – each with a reason and password.",
+  "Kein Gerät im Fernbetrieb. In Thelocactus am Geräte-PC „Fernbetrieb“ einschalten.": "No instrument in remote mode. Switch on “Remote mode” in Thelocactus on the instrument PC.",
+  "Fernbetrieb am Geräte-PC ausgeschaltet.": "Remote mode switched off on the instrument PC.",
+  "Das Gerät meldet sich nicht mehr – Befehle kämen nicht an.": "The instrument no longer reports – commands would not arrive.",
+  "Zustand": "State", "Pumpe": "Pump", "Lampe": "Lamp", "Ofen": "Oven", "Batch": "Batch", "Lauf": "Run", "Letzter Lauf": "Last run", "aus": "off",
+  "getrennt": "disconnected", "aufwärmen": "warming up", "bereit": "ready", "läuft": "running", "Fehler": "Error", "Wartung": "Maintenance",
+  "an": "on", "zündet": "igniting", "beendet": "finished", "Letzte Befehle": "Last commands",
+  "⏸ Nach dem Lauf anhalten": "⏸ Pause after the run", "🌙 Standby": "🌙 Standby", "⛔ Not-Aus": "⛔ Emergency stop",
+  "Stufe 1 – Bediener": "Level 1 – operator", "Stufe 2 – Vertretung": "Level 2 – deputy", "Stufe 3 – Standby ausgelöst": "Level 3 – standby triggered",
+  "wartet auf das Gerät": "waiting for the instrument", "ausgeführt": "executed", "abgelehnt": "rejected", "verfallen": "expired",
+  "✓ Quittieren": "✓ Acknowledge", "Grund": "Reason", "Signatur: Passwort neu eingeben": "Signature: enter your password again", "Senden": "Send",
+  "Bitte einen Grund angeben.": "Please give a reason.", "Bitte das Passwort eingeben.": "Please enter the password.",
+  "Zum Konto ist keine E-Mail-Adresse hinterlegt – Neuanmeldung nicht möglich.": "No email address is stored for the account – signing in again is not possible.",
+  "Not-Aus: Lauf beenden, Pumpe aus, Aufnahme und Autosampler stoppen. Wirklich?": "Emergency stop: end run, pump off, stop acquisition and autosampler. Really?",
+  "Befehl gesendet – Thelocactus führt ihn in wenigen Sekunden aus.": "Command sent – Thelocactus executes it within a few seconds.",
+  "Passwort stimmt nicht – nichts gesendet.": "Wrong password – nothing sent.",
+  "Die Gerätesteuerung ist nur für Admins (wie Thelocactus).": "Instrument control is for admins only (like Thelocactus).",
+  "Aus der Ferne sind nur Anhalten, Standby und Not-Aus erlaubt.": "Remotely only pause, standby and emergency stop are allowed.",
+  "Bitte das Passwort neu eingeben (Signatur) – die Anmeldung ist älter als 5 Minuten.": "Please enter the password again (signature) – the sign-in is older than 5 minutes.",
+  "Das Gerät ist nicht im Fernbetrieb.": "The instrument is not in remote mode.", "Der Alarm ist schon quittiert oder unbekannt.": "The alarm is already acknowledged or unknown.",
+  "Simulation": "Simulation", "hält nach dem Lauf an": "pauses after the run",
+  "Pumpe auf Fluss": "pump to flow", "Ofen bereit": "oven ready", "Zeitprogramm": "time program", "Detektor & Nullabgleich": "detector & autozero",
+  "Nadelwäsche": "needle wash", "Injektion": "injection", "Startsignal": "start signal", "Aufnahme": "acquisition", "Messarchiv": "measurement archive",
 };
 const EN_MUSTER = [
   [/^bestellt: (.+)$/, "ordered: $1"],
+  [/^Server gerade nicht erreichbar – die Meldungen bleiben gespeichert\. \((.*)\)$/, "Server currently unreachable – the reports stay stored. ($1)"],   // F1-3
   [/^Es warten noch (\d+) Meldungen auf Netz\. Beim Abmelden werden sie verworfen\. Trotzdem abmelden\?$/,
    "$1 reports are still waiting for network. Signing out discards them. Sign out anyway?"],[/^📮 (\d+) Meldungen warten auf Netz$/, "📮 $1 reports waiting for network"],
   [/^Offline – Stand vom (.+)\.$/, "Offline – as of $1."], [/^Bestand (.+) von (.+)$/, "stock $1 of $2"], [/^reicht noch etwa (.+) Wochen$/, "lasts about $1 more weeks"], [/^🛒 (\d+) auf die Bestellliste$/, "🛒 Add $1 to the order list"],
@@ -2297,6 +2489,10 @@ const EN_MUSTER = [
   [/^Zugeordnet: (.+) – der Code ist jetzt bekannt\.$/, "Assigned: $1 – the code is now known."], [/^Angelegt: (.+) – der Code ist zugeordnet\.$/, "Created: $1 – the code is assigned."],
   [/^Angelegt: (.+) – Etikett in Obregonia drucken\.$/, "Created: $1 – print the label in Obregonia."], [/^Unbekanntes Ergebnis: (.*)$/, "Unknown result: $1"],
   [/^Die Artikelnummer (.+) ist schon als „(.+)“ eingetragen – bitte diesen Artikel im Bestand wählen\.$/, "Item number $1 is already registered as “$2” – please choose this item in the stock."],
+  [/^gemeldet vor (\d+) s$/, "reported $1 s ago"], [/^gemeldet vor (\d+) min$/, "reported $1 min ago"], [/^gemeldet vor (\d+) h$/, "reported $1 h ago"],
+  [/^Bediener (.+)$/, "operator $1"], [/^(\d+) von (\d+) Läufen$/, "$1 of $2 runs"], [/^Soll (.+)$/, "set $1"],
+  [/^quittiert von (.*)$/, "acknowledged by $1"],
+  [/^Das Gerät meldet sich seit (.+) nicht mehr – der Befehl käme nicht an\.$/, "The instrument has not reported since $1 – the command would not arrive."],
 ];
 function en(t) {
   if (SPRACHE !== "en" || !t || !/[A-Za-zÄÖÜäöüß]/.test(t)) return t;
