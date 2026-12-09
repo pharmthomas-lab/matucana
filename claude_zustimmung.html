@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oH157D8LnKtBE4n25m0wMur+yhgjrspeb4gIpj/iRWo='; style-src 'unsafe-inline'; connect-src 'self' https://*.supabase.co; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ScienceHub – Zugriff für Claude</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f4; color: #1d2b1f; }
+  main { max-width: 30rem; margin: 2rem auto; background: #fff; border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  h1 { font-size: 1.25rem; margin-top: 0; }
+  label { display: block; margin: .75rem 0 .25rem; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; padding: .6rem; font-size: 1rem; border: 1px solid #b8c4b9; border-radius: 6px; }
+  button { padding: .65rem 1.1rem; font-size: 1rem; border-radius: 6px; border: 0; cursor: pointer; margin: 1rem .5rem 0 0; }
+  .ja { background: #2e7d32; color: #fff; } .nein { background: #e0e0e0; }
+  .warn { background: #fff3e0; border-left: 4px solid #ef6c00; padding: .6rem .8rem; margin: 1rem 0; }
+  .fehler { color: #b71c1c; margin-top: 1rem; } .klein { font-size: .85rem; color: #5b6b5d; }
+  ul { padding-left: 1.2rem; } [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ScienceHub – Zugriff für Claude</h1>
+  <section id="laden"><p>Einen Moment …</p></section>
+
+  <form id="anmelden" hidden>
+    <p>Bitte mit der dienstlichen E-Mail-Adresse und dem ScienceHub-Passwort anmelden.</p>
+    <label for="email">E-Mail</label><input id="email" type="email" autocomplete="username" required>
+    <label for="pw">Passwort</label><input id="pw" type="password" autocomplete="current-password" required>
+    <button class="ja" type="submit">Anmelden</button>
+  </form>
+
+  <section id="frage" hidden>
+    <p><strong id="client"></strong> möchte für <strong id="person"></strong> auf ScienceHub zugreifen:</p>
+    <ul>
+      <li>Proben in Obregonia suchen und lesen (mit Messungen und Verlauf)</li>
+      <li>Probeninformationen ändern und Notizen anlegen – nur wenn Ihr Konto schreiben darf, jeweils mit Grund und im Audit Trail</li>
+    </ul>
+    <p class="klein">Was Claude liest, wird an Anthropic übertragen. Freigegebene Proben bleiben gesperrt. Der Zugriff lässt sich in claude.ai
+      unter Einstellungen → Connectors wieder trennen.</p>
+    <p class="klein">Rückleitung an: <span id="ziel"></span></p>
+    <div id="fremd" class="warn" hidden>Achtung: Die Rückleitung zeigt nicht auf claude.ai. Nur zustimmen, wenn Sie diesen Zugriff selbst eingerichtet haben.</div>
+    <button class="ja" id="erlauben" type="button">Erlauben</button><button class="nein" id="ablehnen" type="button">Ablehnen</button>
+  </section>
+
+  <p id="meldung" class="fehler" hidden></p>
+</main>
+<script>
+"use strict";
+// Claude-Connector 0.001 (09.12.2026): Zustimmungsseite des OAuth-Servers von Supabase Auth. Supabase leitet hierher mit
+// ?authorization_id=…; nach Anmeldung (Institutsadresse + ScienceHub-Passwort, wie Matucana) fragt die Seite die Anfrage ab und
+// schickt Zustimmung oder Ablehnung. Die Sitzung bleibt nur in diesem Tab (sessionStorage) und wird danach verworfen.
+const $ = (id) => document.getElementById(id);
+const AID = new URLSearchParams(location.search).get("authorization_id") || "";
+let K = null, S = null;
+
+function zeige(id) { for (const x of ["laden", "anmelden", "frage"]) $(x).hidden = x !== id; }
+function fehler(t) { $("meldung").textContent = t; $("meldung").hidden = false; }
+function kopf(token) {
+  const h = { apikey: K.apikey, "content-type": "application/json" };
+  if (token) h.authorization = "Bearer " + token;
+  return h;
+}
+async function antwortText(r) {
+  try { const j = await r.json(); return j.msg || j.message || j.error_description || j.error || ("Fehler " + r.status); }
+  catch (e) { return "Fehler " + r.status; }
+}
+
+async function anfrage() {
+  const r = await fetch(`${K.url}/auth/v1/oauth/authorizations/${encodeURIComponent(AID)}`, { headers: kopf(S.access_token) });
+  if (r.status === 401) { sessionStorage.removeItem("sh_claude_sitzung"); S = null; zeige("anmelden"); return; }
+  if (!r.ok) { fehler("Die Anfrage ist nicht (mehr) gültig: " + await antwortText(r)); zeige(null); return; }
+  const d = await r.json();
+  if (d.redirect_url && !d.authorization_id) { location.replace(d.redirect_url); return; }   // schon zugestimmt
+  $("client").textContent = (d.client && (d.client.name || d.client.client_name)) || "Ein Programm";
+  $("person").textContent = (S.user && S.user.email) || "Sie";
+  const ziel = d.redirect_uri || "";
+  $("ziel").textContent = ziel || "–";
+  let host = "";
+  try { host = new URL(ziel).hostname; } catch (e) { host = ""; }
+  $("fremd").hidden = /(^|\.)claude\.(ai|com)$/.test(host);
+  zeige("frage");
+}
+
+async function entscheiden(aktion) {
+  $("erlauben").disabled = $("ablehnen").disabled = true;
+  const r = await fetch(`${K.url}/auth/v1/oauth/authorizations/${encodeURIComponent(AID)}/consent`,
+                        { method: "POST", headers: kopf(S.access_token), body: JSON.stringify({ action: aktion }) });
+  if (!r.ok) { fehler(await antwortText(r)); $("erlauben").disabled = $("ablehnen").disabled = false; return; }
+  const d = await r.json();
+  sessionStorage.removeItem("sh_claude_sitzung");
+  if (d.redirect_url) location.replace(d.redirect_url);
+  else fehler("Keine Rückleitung erhalten – bitte das Fenster schließen und in claude.ai erneut verbinden.");
+}
+
+$("anmelden").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("meldung").hidden = true;
+  const r = await fetch(`${K.url}/auth/v1/token?grant_type=password`, { method: "POST", headers: kopf(null),
+                        body: JSON.stringify({ email: $("email").value.trim(), password: $("pw").value }) });
+  $("pw").value = "";
+  if (!r.ok) { fehler("Anmeldung abgelehnt: " + await antwortText(r)); return; }
+  S = await r.json();
+  sessionStorage.setItem("sh_claude_sitzung", JSON.stringify(S));
+  zeige("laden");
+  await anfrage();
+});
+$("erlauben").addEventListener("click", () => entscheiden("approve"));
+$("ablehnen").addEventListener("click", () => entscheiden("deny"));
+
+(async () => {
+  if (!/^[A-Za-z0-9_-]{8,200}$/.test(AID)) { fehler("Diese Seite wird von claude.ai beim Verbinden mit ScienceHub geöffnet."); zeige(null); return; }
+  try { K = await (await fetch("konfig.json", { cache: "no-store" })).json(); }
+  catch (e) { fehler("konfig.json fehlt."); zeige(null); return; }
+  try { S = JSON.parse(sessionStorage.getItem("sh_claude_sitzung") || "null"); } catch (e) { S = null; }
+  if (S && S.expires_at && S.expires_at * 1000 < Date.now() + 30000) S = null;
+  if (!S) { zeige("anmelden"); return; }
+  await anfrage();
+})();
+</script>
+</body>
+</html>
