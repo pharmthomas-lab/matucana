@@ -6,7 +6,7 @@
      dieser Seite, Supabase und dem ZXing-WASM. NACH JEDER AENDERUNG AM SKRIPT die Pruefsumme neu setzen:
      py -c "import sys; sys.path.insert(0, 'scripts'); import matucana; print(matucana.csp_aktualisieren('matucana/index.html'))"
      (tests\b2_server_test.py prueft, dass sie passt – sonst laeuft die App nicht). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Qq+Epn1oHnyNwB9qmJUGtiVhADD0r4NQAVPyPFniNp8=' https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.5/ 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.5/; manifest-src 'self'; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q204aPE1u8rLAJekZU+uQG2TcffjBFSsZTD/S+1DK/I=' https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.5/ 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.5/; manifest-src 'self'; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2e7d4f">
 <title>Matucana · ScienceHub</title>
@@ -77,6 +77,12 @@
   .wahl button { flex: 1; padding: 9px; border-radius: 8px; border: 1px solid var(--linie); background: #fff; font-size: 15px; color: var(--grau); }
   .wahl button.an { border-color: var(--gruen); color: var(--gruen); font-weight: 600; background: var(--gruen-hell); }
   /* DC-Foto mit Fuehrung (M-1, ab Maurice 0.026): Leinwand in voller Breite, Ziehen ohne Mitscrollen */
+  .blase { padding: 8px 12px; border-radius: 12px; margin: 6px 0; white-space: pre-wrap; line-height: 1.35; }
+  .blase.ich { background: #e8f0fe; margin-left: 14%; }
+  .blase.claude { background: #f3f1f7; margin-right: 8%; }
+  .blase.fehler { background: #fde7e7; }
+  .vorschlag { border: 2px solid #6b4fa0; border-radius: 10px; padding: 10px; margin: 8px 0; background: #fff; }
+  input.unsicher, select.unsicher { outline: 2px solid #e08000; outline-offset: 1px; }
   canvas.dc-leinwand { width: 100%; height: auto; display: block; margin-top: 10px; border-radius: 8px; background: #222; touch-action: none; }
   canvas.dc-fuehrung { width: 60%; max-width: 260px; margin: 10px auto 0; background: #3a3f45; touch-action: auto; }
   .dc-schritt { font-size: 12px; font-weight: 600; color: var(--gruen); text-transform: uppercase; letter-spacing: .03em; }
@@ -150,6 +156,8 @@
       <button class="haupt halb" id="inv-scannen" type="button">📷 Gebinde scannen</button>
       <button class="haupt halb hell" id="inv-orte-knopf" type="button">🗄 Lagerorte</button>
     </div>
+    <button class="leise versteckt" id="inv-etikett" type="button" style="margin-top:8px">🏷 Etikett mit Claude lesen</button>
+    <input id="inv-etikett-foto" type="file" accept="image/*" capture="environment" class="versteckt">
     <div id="inv-meldung"></div>
     <div class="klein" style="margin-top:10px">Bestand prüfen: Gebinde scannen oder einen Lagerort wählen, dann je Gebinde bestätigen oder die gezählte Menge eintragen.</div>
   </div>
@@ -164,6 +172,8 @@
       <button class="haupt halb" id="we-scannen" type="button">📷 Lieferung scannen</button>
       <button class="haupt halb hell" id="we-liste-knopf" type="button">🔄 Liste</button>
     </div>
+    <button class="leise versteckt" id="we-lieferschein" type="button" style="margin-top:8px">📄 Lieferschein mit Claude lesen</button>
+    <input id="we-ls-foto" type="file" accept="image/*" capture="environment" class="versteckt">
     <div id="we-meldung"></div>
     <div class="klein" style="margin-top:10px">Lieferung bestätigen: den Hersteller-Code eines gelieferten Gebindes scannen oder die Position antippen. Danach Anzahl und Lagerort prüfen und buchen.</div>
     <label class="klein" for="we-suche" style="display:block;margin-top:10px">Ältere Bestellung suchen (Name, Artikel- oder Bestellnummer)</label>
@@ -182,6 +192,38 @@
   <div id="leer-liste"></div>
   <div class="karte versteckt" id="leer-aktion">
     <button class="haupt" id="leer-bestellen" type="button" style="margin-top:0">🛒 Auf die Bestellliste</button>
+  </div>
+</main>
+
+<!-- Claude als Laborassistent (ab Maurice 0.036) -->
+<main id="assistent" class="versteckt">
+  <div class="karte">
+    <div class="klein">Frag z. B. „Wo steht das Methanol?“, „Melde 25 mL Methanol aus Gebinde 3“, „Leg 2,3 g Extrakt aus Probe Erika 2026-0041-OB an“ oder „Wann ist das NMR frei?“. Änderungen schlägt Claude nur vor – ausgeführt wird erst, wenn du bestätigst. Die Fragen gehen über den ScienceHub-Vermittler an Claude (Anthropic).</div>
+    <div id="ass-meldung"></div>
+  </div>
+  <div id="ass-verlauf"></div>
+  <div class="karte">
+    <textarea id="ass-text" rows="2" placeholder="Frage oder Auftrag …"></textarea>
+    <div class="knopfreihe">
+      <button class="haupt halb" id="ass-senden" type="button">➤ Senden</button>
+      <button class="haupt halb hell versteckt" id="ass-sprechen" type="button">🎙 Sprechen</button>
+    </div>
+    <button class="leise" id="ass-neu" type="button" style="margin-top:8px">Neues Gespräch</button>
+    <div class="klein versteckt" id="ass-sprach-hinweis">Spracheingabe über die Spracherkennung des Browsers (bei Chrome über Google).</div>
+  </div>
+</main>
+
+<main id="journal" class="versteckt">
+  <div class="karte">
+    <div class="klein">Eine Seite aus dem Laborjournal fotografieren: Claude liest Einwaagen, Extraktionen, Fraktionen und Beobachtungen und schlägt vor, zu welcher Probe sie gehören. Gespeichert wird nur, was du anhakst, und erst nach „Übernehmen“ – als Eintrag im Verlauf der Probe bzw. als neue Probe. Das Foto wird nicht gespeichert.</div>
+    <button class="haupt" id="lj-knopf" type="button">📷 Seite fotografieren</button>
+    <input id="lj-foto" type="file" accept="image/*" capture="environment" class="versteckt">
+    <div id="lj-meldung"></div>
+  </div>
+  <div id="lj-eintraege"></div>
+  <div class="karte versteckt" id="lj-unten">
+    <button class="haupt" id="lj-uebernehmen" type="button">✓ Angehakte übernehmen</button>
+    <button class="leise" id="lj-weitere" type="button" style="margin-top:8px">📷 Weitere Seite</button>
   </div>
 </main>
 
@@ -314,7 +356,7 @@
 <footer>
   <div class="knopfreihe" style="justify-content:center"><span id="abmelden-zeile" class="versteckt"><button class="leise" id="abmelden">Abmelden</button></span>
     <button class="leise" id="sprache" type="button">🇬🇧 English</button></div>
-  <div style="margin-top:10px">Matucana · Schnittstelle <span id="version">Maurice 0.032</span> · ScienceHub, CAU Kiel</div>
+  <div style="margin-top:10px">Matucana · Schnittstelle <span id="version">Maurice 0.037</span> · ScienceHub, CAU Kiel</div>
 </footer>
 
 <!-- Scanner fuer QR, DataMatrix (GS1) und Strichcodes, auch auf dem iPhone (zxing-cpp als zxing-wasm, MIT-Lizenz) -->
@@ -322,7 +364,7 @@
         integrity="sha256-Io5tjMuEHFRDhu6v1fGClNPkqg56ogQZvFGgAJudPBc=" crossorigin="anonymous"></script>
 <script>
 "use strict";
-const VERSION = "Maurice 0.032";   // 0.031: F1-19 (Codepruefung 14.11.2026) – Inventur zeigt gescannte leere/entsorgte Gebinde ohne Knoepfe (Server lehnt ab); 0.030: F1-3 (Codepruefung 14.11.2026) – Offline-Puffer verwirft nur fachliche Ablehnungen des Servers, bei Server-/Anmeldefehlern bleiben die Meldungen gespeichert; F1-2: Fernbefehl-Signatur prueft der Server ueber amr; 0.029: Kachel Gerätesteuerung (TL-11, nur Admins): Geräte im Fernbetrieb mit Zustand, Batch-Fortschritt und Alarmen, Alarm quittieren, Anhalten/Standby/Not-Aus mit Grund und Passwort-Neueingabe, Ton bei neuem Alarm; 0.028: Wareneingang uebernimmt Hersteller-Links (QR mit Internet-Adresse) ohne Rueckfrage, Artikelnummer und Charge aus der Adresse; 0.027: Kachel Proben-Inventur (OB-8): Lagerort scannen/waehlen, Proben scannen, Vergleich, Ergebnis senden (fehlend/falsch abgelegt/unbekannt, Lagerort uebernehmen); 0.026: DC-Foto mit Fuehrung (M-1): Skizze vor der Aufnahme, Ecken antippen/vorschlagen mit Einblendung, Entzerren, Start/Front/Bahnen ziehen, Proben je Bahn, Geometrie an dc_foto_hochladen, ohne Netz in die Warteschlange; 0.025: Inhaltsrichtlinie (CSP) – nur dieses Skript, ZXing und die Supabase-Adresse; gemerkte Anmeldung hoechstens 14 Tage (S-12); 0.024: Abmelden auch beim Server (/auth/v1/logout), Zwischenstaende im Handy loeschen, wartende Meldungen nur nach Rueckfrage verwerfen (M-2/M-3, Testbericht 08.11.2026); 0.023: Was ist leer? auch bald knappe Artikel (Verbrauchsprognose); 0.022: Kachel „Was ist leer?“ (E-8, SP 1); 0.021: GS1 Digital Link, fremde Adressen nur nach Rueckfrage; 0.019: Proben ohne Etikett – fremden Code zuordnen, neue Probe anlegen (F3); 0.018: Scanner zxing-cpp (WASM) statt ZXing-JS, hohe Aufloesung mit Fokus/Zoom, „Foto statt Video“ fuer kleine Codes; 0.017: Wareneingang auch fuer vergangene Bestellungen (noch nicht im Bestand, Suche, Scan); 0.016: Kachel Wareneingang (Lieferung per Scan bestaetigen, Teillieferung, Artikel waehlen/anlegen); 0.015: Gebinde ohne Etikett per Hersteller-Code erfassen (zuordnen oder neu anlegen), fremde Codes abgewiesen, Englisch umschaltbar; 0.014: Einheit nur als Text (A8), ZXing mit Pruefsumme (SRI)
+const VERSION = "Maurice 0.037";   // 0.037 (13.12.2026, Idee 20): Kachel „📓 Laborjournal“ – Seite fotografieren, Claude liest die Einträge, je Eintrag Probe wählen, angehakt in den Verlauf (probe_notiz) bzw. als neue Probe (probe_anlegen mit eltern); 0.036 (13.12.2026, Idee 18): Kachel „🤖 Assistent“ – Claude als Laborassistent (Text oder Sprache): sucht Chemikalien, Proben, Gerätebelegung, Leeres; Verbrauch melden, Lagerort setzen, abgeleitete Probe anlegen nur als Vorschlag mit Bestätigung; nur mit Claude-Freischaltung; 0.035 (12.12.2026): Etikett und Lieferschein melden dem Server „von Claude gelesen“ (claude: true) – Protokoll von Parodia mit „(Claude)“, sichtbar in claude_aenderungen des Connectors; 0.034 (12.12.2026): Wareneingang – „📄 Lieferschein mit Claude lesen“ (Positionen mit Bestellungen abgleichen, nach Prüfung buchen, Lieferscheinnummer im Bestand); Etikett liest auch Signalwort, Piktogramme, H-/P-Sätze und übernimmt sie (neuer Artikel bzw. leere Felder des vorhandenen); Hinweis ab 80 % des Claude-Budgets; 0.033 (12.12.2026): Inventur – „🏷 Etikett mit Claude lesen“: Gefäß fotografieren, Claude liest das Etikett über den ScienceHub-Vermittler (Ticket matucana.claude_ticket, strukturierte Ausgabe), Abgleich mit dem Bestand, nach Prüfung Gebinde bzw. Artikel anlegen und als neu erfasst zählen; nur mit Claude-Freischaltung; 0.031: F1-19 (Codepruefung 14.11.2026) – Inventur zeigt gescannte leere/entsorgte Gebinde ohne Knoepfe (Server lehnt ab); 0.030: F1-3 (Codepruefung 14.11.2026) – Offline-Puffer verwirft nur fachliche Ablehnungen des Servers, bei Server-/Anmeldefehlern bleiben die Meldungen gespeichert; F1-2: Fernbefehl-Signatur prueft der Server ueber amr; 0.029: Kachel Gerätesteuerung (TL-11, nur Admins): Geräte im Fernbetrieb mit Zustand, Batch-Fortschritt und Alarmen, Alarm quittieren, Anhalten/Standby/Not-Aus mit Grund und Passwort-Neueingabe, Ton bei neuem Alarm; 0.028: Wareneingang uebernimmt Hersteller-Links (QR mit Internet-Adresse) ohne Rueckfrage, Artikelnummer und Charge aus der Adresse; 0.027: Kachel Proben-Inventur (OB-8): Lagerort scannen/waehlen, Proben scannen, Vergleich, Ergebnis senden (fehlend/falsch abgelegt/unbekannt, Lagerort uebernehmen); 0.026: DC-Foto mit Fuehrung (M-1): Skizze vor der Aufnahme, Ecken antippen/vorschlagen mit Einblendung, Entzerren, Start/Front/Bahnen ziehen, Proben je Bahn, Geometrie an dc_foto_hochladen, ohne Netz in die Warteschlange; 0.025: Inhaltsrichtlinie (CSP) – nur dieses Skript, ZXing und die Supabase-Adresse; gemerkte Anmeldung hoechstens 14 Tage (S-12); 0.024: Abmelden auch beim Server (/auth/v1/logout), Zwischenstaende im Handy loeschen, wartende Meldungen nur nach Rueckfrage verwerfen (M-2/M-3, Testbericht 08.11.2026); 0.023: Was ist leer? auch bald knappe Artikel (Verbrauchsprognose); 0.022: Kachel „Was ist leer?“ (E-8, SP 1); 0.021: GS1 Digital Link, fremde Adressen nur nach Rueckfrage; 0.019: Proben ohne Etikett – fremden Code zuordnen, neue Probe anlegen (F3); 0.018: Scanner zxing-cpp (WASM) statt ZXing-JS, hohe Aufloesung mit Fokus/Zoom, „Foto statt Video“ fuer kleine Codes; 0.017: Wareneingang auch fuer vergangene Bestellungen (noch nicht im Bestand, Suche, Scan); 0.016: Kachel Wareneingang (Lieferung per Scan bestaetigen, Teillieferung, Artikel waehlen/anlegen); 0.015: Gebinde ohne Etikett per Hersteller-Code erfassen (zuordnen oder neu anlegen), fremde Codes abgewiesen, Englisch umschaltbar; 0.014: Einheit nur als Text (A8), ZXing mit Pruefsumme (SRI)
 const FOTO_PX = 2400;   // laengste Kante nach dem Verkleinern
 const ANMELDUNG_TAGE = 14;   // S-12: so lange bleibt man auf dem Handy angemeldet (danach Passwort neu, der Passwort-Manager hilft)
 let K = null;           // {url, apikey} aus konfig.json
@@ -341,6 +383,8 @@ const KACHELN = [
   { id: "dc", sym: "📷", titel: "DC-Foto", prog: "Rhipsalis", farbe: "#5d8a2e" },
   { id: "geraete", sym: "📅", titel: "Wer misst heute?", prog: "Geräte (openIRIS)", farbe: "#1f4e9c" },
   { id: "steuerung", sym: "🎛", titel: "Gerätesteuerung", prog: "Thelocactus", farbe: "#1a4a35", nurAdmin: true },
+  { id: "assistent", sym: "🤖", titel: "Assistent", prog: "Claude", farbe: "#6b4fa0", nurClaude: true },
+  { id: "journal", sym: "📓", titel: "Laborjournal", prog: "Claude", farbe: "#8a5a2b", nurClaude: true },
 ];
 const SEITEN = ["anmeldung", "menu", ...KACHELN.map(k => k.id)];
 
@@ -495,6 +539,7 @@ function kachelnZeichnen() {
   z.innerHTML = "";
   for (const k of KACHELN) {
     if (k.nurAdmin && !(ich && ich.rolle === "admin")) continue;   // Gerätesteuerung nur fuer Admins (prueft auch der Server)
+    if (k.nurClaude && !(ich && ich.claude && ich.rolle !== "lesen")) continue;   // 0.036: Assistent nur mit Claude-Freischaltung
     const b = document.createElement("button"); b.type = "button"; b.className = "kachel" + (k.id === zuletzt ? " zuletzt" : "");
     b.style.setProperty("--k", k.farbe);
     b.innerHTML = '<div class="oben"><span class="sym"></span><span class="t"></span></div><div class="n"></div>';
@@ -529,6 +574,8 @@ async function angemeldet() {
     ich = c.v;
   }
   pufferLeiste(); pufferSenden();
+  const mitClaude = !!(ich && ich.claude && ich.rolle !== "lesen");   // 0.033/0.034: nur mit Claude-Freischaltung
+  $("inv-etikett").classList.toggle("versteckt", !mitClaude); $("we-lieferschein").classList.toggle("versteckt", !mitClaude);
   $("wer").textContent = `${ich.name} · ${ich.rolle === "lesen" ? "nur lesen" : ich.rolle === "admin" ? "Admin" : "Bearbeiter/in"}`;
   if (verweis(location.hash)) return;   // von einem QR-Etikett geoeffnet
   const k = lesen("matucana_kachel");
@@ -1744,6 +1791,680 @@ function stFormular(form, g, befehl) {
   grund.focus();
 }
 
+// ---- Etikett mit Claude lesen (Inventur, Maurice 0.033): Gefaess fotografieren -> Claude liest das Etikett (ueber den ScienceHub-
+// Vermittler; Ticket aus matucana.claude_ticket, Budget und Freischaltung prueft der Server) -> Vorschlag mit Abgleich im Bestand ->
+// nach Pruefung Gebinde bzw. Artikel anlegen und als „bei der Inventur neu erfasst“ zaehlen. Das Foto geht nur in dieser Anfrage weg,
+// gespeichert wird es nicht. Die Anfrage geht mit fetch an den Vermittler (eine Datei ohne Bauschritt, Inhaltsrichtlinie: kein SDK).
+const ETIKETT_PX = 1568;   // laengste Seite: mehr Pixel zeigen Claude keine weiteren Details, kosten aber Tokens
+const ETIKETT_FELDER = ["name", "typ", "hersteller", "artikelnummer", "cas", "charge", "verfall", "menge", "einheit", "signalwort", "ghs", "h_saetze", "p_saetze"];
+const GHS_PIKTOGRAMME = ["GHS01", "GHS02", "GHS03", "GHS04", "GHS05", "GHS06", "GHS07", "GHS08", "GHS09"];
+const ODER_NULL = t => ({ anyOf: [t, { type: "null" }] });
+const ETIKETT_SCHEMA = {
+  type: "object", additionalProperties: false,
+  required: ["lesbar", ...ETIKETT_FELDER, "reinheit", "formel", "unsicher", "hinweis"],
+  properties: {
+    lesbar: { type: "boolean" }, name: ODER_NULL({ type: "string" }), typ: ODER_NULL({ type: "string", enum: TYPEN }),
+    hersteller: ODER_NULL({ type: "string" }), artikelnummer: ODER_NULL({ type: "string" }), cas: ODER_NULL({ type: "string" }),
+    charge: ODER_NULL({ type: "string" }), verfall: ODER_NULL({ type: "string" }), menge: ODER_NULL({ type: "number" }),
+    einheit: ODER_NULL({ type: "string", enum: EINHEITEN }), reinheit: ODER_NULL({ type: "string" }), formel: ODER_NULL({ type: "string" }),
+    signalwort: ODER_NULL({ type: "string", enum: ["Gefahr", "Achtung"] }), ghs: { type: "array", items: { type: "string", enum: GHS_PIKTOGRAMME } },
+    h_saetze: { type: "array", items: { type: "string" } }, p_saetze: { type: "array", items: { type: "string" } }, unsicher: { type: "array", items: { type: "string", enum: ETIKETT_FELDER } },
+    hinweis: ODER_NULL({ type: "string" }),
+  },
+};
+const ETIKETT_SYSTEM = [
+  "Du liest auf einem Foto das Etikett eines Laborgefäßes (Chemikalie, Lösemittel, Verbrauchsmaterial oder Gerät) für die Inventur einer",
+  "Arbeitsgruppe Pharmakognosie. Gib nur an, was auf dem Etikett steht. Was fehlt oder nicht lesbar ist, ist null – nichts aus dem",
+  "Gedächtnis ergänzen, auch keine CAS-Nummer aus dem Namen. Nur „typ“ ordnest du selbst zu.",
+  "name: Produktname wie gedruckt, ohne Qualitätsangabe (die gehört zu reinheit, z. B. „≥99,9 %, HPLC grade“).",
+  "hersteller: Hersteller oder Lieferant (z. B. Sigma-Aldrich, Carl Roth, VWR). artikelnummer: Katalog- bzw. Bestellnummer",
+  "(Cat. No., Art.-Nr., Product No., REF). charge: Lot, Batch oder Charge. verfall: Verfallsdatum (Exp., Use by, verw. bis) als",
+  "JJJJ-MM-TT oder JJJJ-MM. menge und einheit: Füllmenge des Gebindes, z. B. 2,5 L -> 2.5 und L, 500 g -> 500 und g; nur Einheiten",
+  "aus der Liste, sonst umrechnen (100 µL -> 0.1 und mL); Stückzahlen als Stück, Packungen als Packung. h_saetze: aufgedruckte",
+  "H- und EUH-Sätze als Codes (z. B. H225, EUH066), auch wenn nur der Text gedruckt ist und der Code eindeutig daraus folgt; p_saetze:",
+  "P-Sätze als Codes (Kombinationen wie P303+P361+P353 zusammen). signalwort: Gefahr/Danger -> Gefahr, Achtung/Warning -> Achtung.",
+  "ghs: abgebildete Gefahrenpiktogramme (rote Raute): GHS01 explodierende Bombe, GHS02 Flamme, GHS03 Flamme über Kreis, GHS04",
+  "Gasflasche, GHS05 Ätzwirkung, GHS06 Totenkopf, GHS07 Ausrufezeichen, GHS08 Gesundheitsgefahr, GHS09 Umwelt. unsicher: Felder, die du nur teilweise oder unscharf lesen konntest. lesbar: false, wenn kein Etikett zu",
+  "erkennen ist. hinweis: kurz, wenn etwas auffällt (mehrere Etiketten, beschädigt, Handschrift), sonst null.",
+].join(" ");
+
+async function etikettBild(datei) {   // -> JPEG (Base64) mit hoechstens ETIKETT_PX an der laengsten Seite, Drehung aus dem Foto
+  const bild = await createImageBitmap(datei, { imageOrientation: "from-image" });
+  const f = Math.min(1, ETIKETT_PX / Math.max(bild.width, bild.height)), c = document.createElement("canvas");
+  c.width = Math.round(bild.width * f); c.height = Math.round(bild.height * f);
+  c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+
+// 0.034: ein Aufruf fuer Etikett und Lieferschein: Foto -> Ticket -> Vermittler mit festem Schema -> geprueftes JSON. Das Ticket meldet
+// auch Budget und Rest; ab BUDGET_WARNUNG (80 %) gibt claudeBild einen Hinweis mit zurueck.
+const BUDGET_WARNUNG = 0.8;
+function budgetHinweis(t) {
+  if (!t || !(t.budget_usd > 0) || t.rest_usd === undefined) return "";
+  const anteil = 1 - t.rest_usd / t.budget_usd;
+  return anteil >= BUDGET_WARNUNG ? `Hinweis: ${Math.round(anteil * 100)} % des Claude-Monatsbudgets verbraucht – noch ${zahl(t.rest_usd)} USD.` : "";
+}
+async function claudeBild(datei, system, schema, text, maxTokens) {   // -> { e: Angaben nach Schema, hinweis: Budget-Hinweis oder "" }
+  const daten = await etikettBild(datei);
+  const t = await rpc("claude_ticket", {});
+  const kopf = { "x-api-key": t.ticket, "anthropic-version": "2023-06-01", "content-type": "application/json" };
+  const anfrage = {
+    model: t.modell, max_tokens: maxTokens || 4000, system,
+    output_config: { effort: "low", format: { type: "json_schema", schema } },
+    messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: daten } },
+                                         { type: "text", text }] }],
+  };
+  if (t.modell !== "claude-haiku-5-5") {   // Ersatzmodell bei einer Ablehnung (der Vermittler laesst es bei Haiku ohnehin weg)
+    anfrage.fallbacks = "default"; kopf["anthropic-beta"] = "server-side-fallback-2026-07-01";
+  }
+  const r = await netz(`${K.url}/functions/v1/claude-vermittler/v1/messages`, { method: "POST", headers: kopf, body: JSON.stringify(anfrage) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && j.error && j.error.message) || `Claude: Fehler ${r.status}`);
+  if (j.stop_reason === "refusal") throw new Error("Claude hat das Foto nicht ausgewertet – bitte ein anderes Foto versuchen.");
+  if (j.stop_reason === "max_tokens") throw new Error("Die Antwort von Claude war unvollständig – bitte noch einmal versuchen.");
+  const txt = (j.content || []).filter(b => b.type === "text").map(b => b.text).join("");
+  let e;
+  try { e = JSON.parse(txt); } catch (x) { throw new Error("Die Antwort von Claude ließ sich nicht lesen – bitte noch einmal versuchen."); }
+  if (!e || typeof e !== "object" || typeof e.lesbar !== "boolean") throw new Error("Die Antwort von Claude ließ sich nicht lesen – bitte noch einmal versuchen.");
+  return { e, hinweis: budgetHinweis(t) };
+}
+
+async function etikettLesen(datei) {   // -> { e: Angaben vom Etikett (Schema oben), hinweis }
+  return claudeBild(datei, ETIKETT_SYSTEM, ETIKETT_SCHEMA, "Lies dieses Etikett.", 4000);
+}
+
+async function etikettTreffer(e) {   // vorhandene Artikel zu CAS, Artikelnummer bzw. Name (hoechstens 5, Grund je Treffer)
+  const out = [], da = new Set();
+  for (const [q, grund] of [[e.cas, "CAS"], [e.artikelnummer, "Artikelnummer"], [e.name, "Name"]]) {
+    if (!q || String(q).trim().length < 2) continue;
+    let r = [];
+    try { r = await rpc("artikel_suchen", { q: String(q).trim() }); } catch (x) { continue; }
+    for (const a of r) if (!da.has(a.art_id) && out.length < 5) { da.add(a.art_id); out.push({ a, grund }); }
+  }
+  return out;
+}
+
+$("inv-etikett").onclick = () => { $("inv-etikett-foto").value = ""; $("inv-etikett-foto").click(); };
+$("inv-etikett-foto").onchange = async () => {
+  const datei = $("inv-etikett-foto").files[0];
+  if (!datei) return;
+  const ort = invOrt && invOrt !== "(ohne Lagerort)" ? invOrt : "";
+  meldung("inv-meldung", "Claude liest das Etikett …", "ok");
+  $("inv-etikett").disabled = true;
+  let e, treffer, hinweis = "";
+  try { ({ e, hinweis } = await etikettLesen(datei)); treffer = e.lesbar ? await etikettTreffer(e) : []; }
+  catch (x) { meldung("inv-meldung", x.offline ? "Für Claude braucht das Handy Netz." : x.message, "fehler"); return; }
+  finally { $("inv-etikett").disabled = false; }
+  if (!e.lesbar) { meldung("inv-meldung", "Auf dem Foto ist kein Etikett zu erkennen" + (e.hinweis ? ": " + e.hinweis : ".") , "fehler"); return; }
+  meldung("inv-meldung", hinweis, "fehler");   // 0.034: Budget-Hinweis ab 80 % (sonst leer)
+  invOrt = null; $("inv-orte").innerHTML = "";
+  etikettVorschlag(e, treffer, ort);
+};
+
+function etikettVorschlag(e, treffer, ort) {   // Vorschlag zum Pruefen: Felder vorbelegt, unsichere markiert, dann anlegen
+  const z = $("inv-liste"); z.innerHTML = "";
+  const box = document.createElement("div"); box.className = "karte"; z.appendChild(box);
+  const h = document.createElement("b"); h.textContent = "Vom Etikett gelesen (Claude)"; box.appendChild(h);
+  const k = document.createElement("div"); k.className = "klein";
+  k.textContent = "Das Foto ging über den ScienceHub-Vermittler an Claude (Anthropic) und wird nicht gespeichert. Die Angaben sind KI-gelesen – bitte prüfen, orange markierte besonders.";
+  box.appendChild(k);
+  if (e.hinweis) { const x = document.createElement("div"); x.className = "meldung fehler"; x.textContent = e.hinweis; box.appendChild(x); }
+  const unsicher = new Set(e.unsicher || []);
+  const mit = (el, f) => { if (unsicher.has(f)) el.classList.add("unsicher"); return el; };
+  const name = mit(feld(box, "Name *", eingabe("text", e.name || "")), "name");
+  const typ = mit(feld(box, "Typ", auswahl(TYPEN, e.typ || "Chemikalie")), "typ");
+  const reihe = document.createElement("div"); reihe.className = "knopfreihe";
+  const l1 = document.createElement("div"), l2 = document.createElement("div"); l1.style.flex = "2"; l2.style.flex = "1"; reihe.append(l1, l2);
+  const menge = mit(feld(l1, "Gebindegröße *", eingabe("number", e.menge ?? "")), "menge");
+  const einheit = mit(feld(l2, "Einheit", auswahl(EINHEITEN, e.einheit || "mL")), "einheit");
+  box.appendChild(reihe);
+  const lort = feld(box, "Lagerort", eingabe("text", ort));
+  const lief = mit(feld(box, "Lieferant / Hersteller", eingabe("text", e.hersteller || "")), "hersteller");
+  const nr = mit(feld(box, "Artikelnummer", eingabe("text", e.artikelnummer || "")), "artikelnummer");
+  const cas = mit(feld(box, "CAS", eingabe("text", e.cas || "")), "cas");
+  const charge = mit(feld(box, "Charge", eingabe("text", e.charge || "")), "charge");
+  const verfall = mit(feld(box, "Verwendbar bis (JJJJ-MM-TT)", eingabe("text", e.verfall || "")), "verfall");
+  // 0.034: Einstufung und Angaben vom Etikett – änderbar, gehen in den Artikel (neu) bzw. in seine leeren Felder (vorhanden)
+  const g2 = document.createElement("div"); g2.className = "gruppe"; g2.textContent = "Einstufung vom Etikett (mit dem SDB prüfen)"; box.appendChild(g2);
+  const reinheit = feld(box, "Reinheit / Qualität", eingabe("text", e.reinheit || ""));
+  const formel = feld(box, "Summenformel", eingabe("text", e.formel || ""));
+  const signal = mit(feld(box, "Signalwort", auswahl(["", "Gefahr", "Achtung"], e.signalwort || "")), "signalwort");
+  const ghs = mit(feld(box, "Piktogramme (GHS01 … GHS09)", eingabe("text", (e.ghs || []).join(", "))), "ghs");
+  const hs = mit(feld(box, "H-Sätze", eingabe("text", (e.h_saetze || []).join(", "))), "h_saetze");
+  const ps = mit(feld(box, "P-Sätze", eingabe("text", (e.p_saetze || []).join(", "))), "p_saetze");
+  const einstufung = () => ({ hersteller: lief.value.trim() || null, reinheit: reinheit.value.trim() || null, formel: formel.value.trim() || null,
+                              ghs: ghs.value.trim() || null, signalwort: signal.value || null, h_saetze: hs.value.trim() || null,
+                              p_saetze: ps.value.trim() || null });
+  const mel = document.createElement("div"); mel.id = "etikett-meldung"; box.appendChild(mel);
+  const pruefen = () => {
+    const vf = verfall.value.trim();
+    if (vf && !/^\d{4}-\d{2}(-\d{2})?$/.test(vf)) { meldung(mel.id, "Verfall bitte als JJJJ-MM-TT.", "fehler"); return false; }
+    if (!zahlAus(menge)) { meldung(mel.id, "Bitte die Gebindegröße angeben (größer 0).", "fehler"); return false; }
+    return true;
+  };
+  const fertig = (a, zusatz) => {
+    z.innerHTML = "";
+    z.appendChild(invKarte(Object.assign({ name: a.name, einheit: a.einheit, cas: a.cas }, a.gebinde[0], { gezaehlt: heuteText() + "T00:00" })));
+    meldung("inv-meldung", `Neu erfasst und gezählt: ${a.name}, ${a.gebinde[0].behaelter || "Gebinde"}.` + (zusatz || ""), "ok");
+  };
+  const anlegen = async (fn, arg, knopf, danach) => {
+    if (!pruefen()) return;
+    knopf.disabled = true; meldung(mel.id, "");
+    let a;
+    try { a = await rpc(fn, arg); } catch (x) { meldung(mel.id, x.offline ? "Ohne Netz lässt sich nichts anlegen – bitte mit Netz noch einmal." : x.message, "fehler"); knopf.disabled = false; return; }
+    let zusatz = "";
+    if (danach) {   // 0.034: Einstufung in den vorhandenen Artikel (nur leere Felder); ein Fehler hier macht das Gebinde nicht rueckgaengig
+      try { const r = await danach(); zusatz = r && r.ergaenzt && r.ergaenzt.length ? ` Ergänzt im Artikel: ${r.ergaenzt.join(", ")}.` : ""; }
+      catch (x) { zusatz = ` Einstufung nicht übernommen: ${x.message}`; }
+    }
+    fertig(a, zusatz);
+  };
+  const uebernehmen = document.createElement("label"); uebernehmen.className = "klein"; uebernehmen.style.display = "block";
+  const uebHaken = document.createElement("input"); uebHaken.type = "checkbox"; uebHaken.checked = true; uebHaken.id = "etikett-uebernehmen";
+  uebernehmen.append(uebHaken, " Einstufung und Angaben in den vorhandenen Artikel übernehmen (nur leere Felder)");
+  const gemeinsam = () => ({ lagerort: lort.value, charge: charge.value.trim() || null, verfall: verfall.value.trim() || null, code: null, inventur: true, claude: true });
+  if (treffer.length) {
+    const g = document.createElement("div"); g.className = "gruppe"; g.textContent = "Schon im Bestand?"; box.append(g, uebernehmen);
+    for (const { a, grund } of treffer) {
+      const d = document.createElement("div"); d.className = "artikel";
+      const b = document.createElement("b"); b.textContent = a.name; d.appendChild(b);
+      const kl = document.createElement("div"); kl.className = "klein";
+      kl.textContent = [a.typ, a.cas, a.artikelnummer, a.lieferant, "gefunden über " + grund].filter(Boolean).join(" · "); d.appendChild(kl);
+      const nb = document.createElement("button"); nb.type = "button"; nb.className = "leise"; nb.style.marginTop = "6px";
+      nb.textContent = "＋ Gebinde zu diesem Artikel";
+      nb.onclick = () => anlegen("gebinde_anlegen", Object.assign({ art_id: a.art_id, menge: zahlAus(menge) }, gemeinsam()), nb,
+                                 uebHaken.checked ? () => rpc("einstufung_ergaenzen", Object.assign({ art_id: a.art_id, cas: cas.value.trim() || null }, einstufung())) : null);
+      d.appendChild(nb); box.appendChild(d);
+    }
+  }
+  const ok = document.createElement("button"); ok.type = "button"; ok.className = "haupt"; ok.textContent = "＋ Als neuen Artikel anlegen";
+  ok.onclick = () => {
+    if (!name.value.trim()) { meldung(mel.id, "Bitte einen Namen eingeben.", "fehler"); return; }
+    anlegen("artikel_anlegen", Object.assign({ name: name.value, typ: typ.value, gebinde_menge: zahlAus(menge), einheit: einheit.value,
+                                               lieferant: lief.value, artikelnummer: nr.value, cas: cas.value }, gemeinsam(), einstufung()), ok);
+  };
+  box.appendChild(ok);
+  const nochmal = document.createElement("button"); nochmal.type = "button"; nochmal.className = "leise"; nochmal.style.marginTop = "6px";
+  nochmal.textContent = "📷 Neues Foto"; nochmal.onclick = () => $("inv-etikett").click(); box.appendChild(nochmal);
+  name.focus();
+}
+
+// ---- Lieferschein mit Claude lesen (Wareneingang, Maurice 0.034): Lieferschein fotografieren -> Claude liest Kopf und Positionen (festes
+// Schema) -> Abgleich mit bestellten/offenen Positionen und vergangenen Bestellungen (Artikelnummer, sonst Bezeichnung) -> Vorschlag mit
+// Anzahl, Menge je Gebinde, Charge, Verfall, Lagerort -> gebucht wird nur, was angehakt ist, erst nach „Buchen“ (lieferung_buchen bzw.
+// bestellung_buchen, Lieferscheinnummer im Bestand). Weitere Seiten haengen Positionen an. Das Foto wird nicht gespeichert.
+const LS_POS_FELDER = ["artikelnummer", "bezeichnung", "anzahl", "menge_je", "einheit", "charge", "verfall"];
+const LS_SCHEMA = {
+  type: "object", additionalProperties: false,
+  required: ["lesbar", "lieferant", "lieferschein_nr", "bestellnummer", "datum", "positionen", "hinweis"],
+  properties: {
+    lesbar: { type: "boolean" }, lieferant: ODER_NULL({ type: "string" }), lieferschein_nr: ODER_NULL({ type: "string" }),
+    bestellnummer: ODER_NULL({ type: "string" }), datum: ODER_NULL({ type: "string" }), hinweis: ODER_NULL({ type: "string" }),
+    positionen: { type: "array", items: { type: "object", additionalProperties: false, required: [...LS_POS_FELDER, "unsicher"],
+      properties: {
+        artikelnummer: ODER_NULL({ type: "string" }), bezeichnung: ODER_NULL({ type: "string" }), anzahl: ODER_NULL({ type: "number" }),
+        menge_je: ODER_NULL({ type: "number" }), einheit: ODER_NULL({ type: "string", enum: EINHEITEN }), charge: ODER_NULL({ type: "string" }),
+        verfall: ODER_NULL({ type: "string" }), unsicher: { type: "array", items: { type: "string", enum: LS_POS_FELDER } },
+      } } },
+  },
+};
+const LS_SYSTEM = [
+  "Du liest auf einem Foto einen Lieferschein für Laborbedarf (Chemikalien, Lösemittel, Verbrauchsmaterial) einer Arbeitsgruppe",
+  "Pharmakognosie. Gib nur an, was auf dem Lieferschein steht; Fehlendes oder Unlesbares ist null, nichts ergänzen.",
+  "lieferant: Firma, die liefert (Briefkopf). lieferschein_nr: Lieferschein- bzw. Delivery-Note-Nummer. bestellnummer: Bestell-/Auftrags-",
+  "nummer des Kunden, falls angegeben. datum: Lieferdatum als JJJJ-MM-TT. positionen: jede gelieferte Position in der Reihenfolge des",
+  "Belegs, ohne Versandkosten, Zwischensummen und Gefahrgutzeilen. artikelnummer: Katalog-/Artikelnummer des Lieferanten (nicht die",
+  "Positionsnummer). bezeichnung: Artikeltext. anzahl: gelieferte Menge in Packungen bzw. Gebinden (geliefert, nicht bestellt; bei",
+  "Rückstand nur das Gelieferte). menge_je und einheit: Inhalt eines Gebindes, z. B. „Methanol 2,5 L“ -> 2.5 und L, „Pipettenspitzen",
+  "1000 St.“ -> 1000 und Stück; nur Einheiten aus der Liste, sonst umrechnen (100 µL -> 0.1 und mL). charge: Lot/Batch/Charge der",
+  "Position. verfall: Verfallsdatum der Position als JJJJ-MM-TT oder JJJJ-MM. unsicher: Felder der Position, die du nur teilweise",
+  "oder unscharf lesen konntest. lesbar: false, wenn kein Lieferschein zu erkennen ist. hinweis: kurz, wenn etwas auffällt (Seite",
+  "fehlt offenbar, Rückstand, Handschrift), sonst null.",
+].join(" ");
+let lsDaten = null;   // { kopf: {lieferant, lieferschein_nr, …}, positionen: [{…, wahl: Position der Liste oder null}] }
+
+$("we-lieferschein").onclick = () => { lsDaten = null; $("we-ls-foto").value = ""; $("we-ls-foto").click(); };
+$("we-ls-foto").onchange = async () => {
+  const datei = $("we-ls-foto").files[0];
+  if (!datei) return;
+  meldung("we-meldung", "Claude liest den Lieferschein …", "ok");
+  $("we-lieferschein").disabled = true;
+  let e, hinweis = "";
+  try {
+    ({ e, hinweis } = await claudeBild(datei, LS_SYSTEM, LS_SCHEMA, "Lies diesen Lieferschein.", 8000));
+    if (e.lesbar && !weListe.length) await weLaden();
+  } catch (x) { meldung("we-meldung", x.offline ? "Für Claude braucht das Handy Netz." : x.message, "fehler"); return; }
+  finally { $("we-lieferschein").disabled = false; }
+  if (!e.lesbar || !(e.positionen || []).length) {
+    meldung("we-meldung", "Auf dem Foto ist kein Lieferschein mit Positionen zu erkennen" + (e.hinweis ? ": " + e.hinweis : "."), "fehler"); return;
+  }
+  const neu = !lsDaten;
+  if (neu) lsDaten = { kopf: { lieferant: e.lieferant, lieferschein_nr: e.lieferschein_nr, bestellnummer: e.bestellnummer, datum: e.datum }, positionen: [], hinweise: [] };
+  else for (const k of ["lieferant", "lieferschein_nr", "bestellnummer", "datum"]) lsDaten.kopf[k] = lsDaten.kopf[k] || e[k];
+  if (e.hinweis) lsDaten.hinweise.push(e.hinweis);
+  for (const p of e.positionen) lsDaten.positionen.push(Object.assign({}, p, { wahl: await lsZuordnen(p) }));
+  meldung("we-meldung", hinweis, "fehler");   // Budget-Hinweis ab 80 % (sonst leer)
+  lsZeigen();
+};
+
+async function lsZuordnen(p) {   // passende Position der Liste: gleiche Artikelnummer (bestellt vor offen vor vergangen), sonst Bezeichnung
+  const vergeben = new Set((lsDaten ? lsDaten.positionen : []).map(x => x.wahl).filter(Boolean).map(w => (w.pos_id ? "p" + w.pos_id : "v" + w.vb_id)));
+  let kandidaten = weListe.slice();
+  const nr = nrKurz(p.artikelnummer);
+  if (nr.length >= 3) {
+    try { kandidaten = kandidaten.concat((await rpc("bestellungen_offen", { q: p.artikelnummer })).map(vbPosition)); } catch (x) { /* nur die Liste */ }
+  }
+  const frei = kandidaten.filter(w => !vergeben.has(w.pos_id ? "p" + w.pos_id : "v" + w.vb_id));
+  const rang = w => ({ bestellt: 0, offen: 1, vergangen: 2 }[w.status] ?? 3);
+  let treffer = nr.length >= 3 ? frei.filter(w => nrKurz(w.artikelnummer) === nr) : [];
+  if (!treffer.length && p.bezeichnung) {
+    const b = String(p.bezeichnung).toLowerCase().replace(/\s+/g, " ").trim();
+    treffer = frei.filter(w => { const t = String(w.bezeichnung || w.name || "").toLowerCase().replace(/\s+/g, " ").trim(); return t.length > 3 && (b.includes(t) || t.includes(b)); });
+  }
+  return treffer.sort((x, y) => rang(x) - rang(y))[0] || null;
+}
+
+function lsZeigen() {
+  const k = $("we-buchen"); k.classList.remove("versteckt"); k.innerHTML = "";
+  const kopf = lsDaten.kopf;
+  const h = document.createElement("b"); h.textContent = "Vom Lieferschein gelesen (Claude)"; k.appendChild(h);
+  const u = document.createElement("div"); u.className = "klein";
+  u.textContent = [kopf.lieferant, kopf.lieferschein_nr ? "Lieferschein " + kopf.lieferschein_nr : "", kopf.bestellnummer ? "Bestellung " + kopf.bestellnummer : "",
+                   kopf.datum].filter(Boolean).join(" · ");
+  k.appendChild(u);
+  const hinweis = document.createElement("div"); hinweis.className = "klein";
+  hinweis.textContent = "Das Foto ging über den ScienceHub-Vermittler an Claude (Anthropic) und wird nicht gespeichert. Die Angaben sind KI-gelesen – bitte prüfen, orange markierte besonders. Gebucht wird nur, was angehakt ist.";
+  k.appendChild(hinweis);
+  for (const t of lsDaten.hinweise) { const x = document.createElement("div"); x.className = "meldung fehler"; x.textContent = t; k.appendChild(x); }
+  const nrFeld = feld(k, "Lieferscheinnummer (kommt in den Bestand)", eingabe("text", kopf.lieferschein_nr || ""));
+  const zeilen = [];
+  lsDaten.positionen.forEach((p, i) => {
+    const d = document.createElement("div"); d.className = "artikel"; d.id = "ls-pos-" + i; k.appendChild(d);
+    const unsicher = new Set(p.unsicher || []);
+    const mit = (el, f) => { if (unsicher.has(f)) el.classList.add("unsicher"); return el; };
+    const t = document.createElement("b"); t.textContent = `${i + 1}. ${p.bezeichnung || p.artikelnummer || "?"}`; d.appendChild(t);
+    const kl = document.createElement("div"); kl.className = "klein";
+    kl.textContent = [p.artikelnummer ? "Art.-Nr. " + p.artikelnummer : "", p.anzahl != null ? `${zahl(p.anzahl)} ×` : "",
+                      p.menge_je != null ? `${zahl(p.menge_je)} ${p.einheit || ""}`.trim() : ""].filter(Boolean).join(" · ");
+    d.appendChild(kl);
+    const w = p.wahl, ziel = document.createElement("div"); ziel.className = "klein"; d.appendChild(ziel);
+    const z = { p, d };
+    if (!w) {
+      ziel.textContent = "Keine passende Bestellung gefunden – einzeln über die Liste buchen oder in Parodia auf die Bestellliste setzen.";
+      if (p.artikelnummer || p.bezeichnung) {
+        const s_ = document.createElement("button"); s_.type = "button"; s_.className = "leise"; s_.textContent = "🔍 In den Bestellungen suchen";
+        s_.onclick = () => { $("we-suche").value = p.artikelnummer || p.bezeichnung; $("we-suche").oninput(); $("we-suche").scrollIntoView({ behavior: "smooth" }); };
+        d.appendChild(s_);
+      }
+      zeilen.push(z); return;
+    }
+    ziel.textContent = "→ " + ({ bestellt: "Bestellt", offen: "Offen", vergangen: "Vergangene Bestellung" }[w.status] || w.status) + ": "
+                     + [w.bezeichnung || w.name, w.lieferant, w.artikelnummer, w.bestellnummer, `${zahl(w.menge)} ×`].filter(Boolean).join(" · ");
+    if (!w.art_id) {
+      const hw = document.createElement("div"); hw.className = "klein"; hw.textContent = "Zur Bestellung gehört noch kein Artikel – bitte zuerst wählen oder anlegen.";
+      const b_ = document.createElement("button"); b_.type = "button"; b_.className = "leise"; b_.textContent = "Artikel wählen …";
+      b_.onclick = () => weFormular(w);
+      d.append(hw, b_); zeilen.push(z); return;
+    }
+    const haken = document.createElement("label"); haken.className = "klein"; haken.style.display = "block";
+    z.an = document.createElement("input"); z.an.type = "checkbox"; z.an.checked = true; haken.append(z.an, " buchen"); d.appendChild(haken);
+    const reihe = document.createElement("div"); reihe.className = "knopfreihe";
+    const l1 = document.createElement("div"), l2 = document.createElement("div"); l1.style.flex = "1"; l2.style.flex = "1"; reihe.append(l1, l2); d.appendChild(reihe);
+    z.anzahl = mit(feld(l1, "Gebinde", eingabe("number", p.anzahl != null ? Math.max(1, Math.round(p.anzahl)) : Math.max(1, Math.round(w.menge || 1)))), "anzahl");
+    z.anzahl.step = "1";
+    z.menge = mit(feld(l2, `Menge je Gebinde (${w.einheit || p.einheit || "Einheit"})`, eingabe("number", p.menge_je ?? w.gebinde_menge ?? "")), "menge_je");
+    if (p.einheit && w.einheit && p.einheit !== w.einheit) {
+      const x = document.createElement("div"); x.className = "meldung fehler";
+      x.textContent = `Einheit auf dem Lieferschein (${p.einheit}) weicht vom Artikel (${w.einheit}) ab – Menge bitte umrechnen.`; d.appendChild(x);
+      z.menge.classList.add("unsicher");
+    }
+    z.charge = mit(feld(d, "Charge", eingabe("text", p.charge || "")), "charge");
+    z.verfall = mit(feld(d, "Verwendbar bis (JJJJ-MM-TT)", eingabe("text", p.verfall || "")), "verfall");
+    z.ort = feld(d, "Lagerort", eingabe("text", w.lagerort || ""));
+    z.mel = document.createElement("div"); d.appendChild(z.mel); z.mel.id = "ls-meldung-" + i;
+    zeilen.push(z);
+  });
+  const mel = document.createElement("div"); mel.id = "ls-meldung"; k.appendChild(mel);
+  const ok = document.createElement("button"); ok.type = "button"; ok.className = "haupt"; ok.textContent = "✓ Angehakte Positionen buchen";
+  ok.onclick = () => lsBuchen(zeilen, nrFeld.value.trim(), ok);
+  const mehr = document.createElement("button"); mehr.type = "button"; mehr.className = "leise"; mehr.style.marginTop = "6px";
+  mehr.textContent = "📷 Weitere Seite"; mehr.onclick = () => { $("we-ls-foto").value = ""; $("we-ls-foto").click(); };
+  const weg = document.createElement("button"); weg.type = "button"; weg.className = "leise"; weg.style.marginTop = "6px";
+  weg.textContent = "Verwerfen"; weg.onclick = () => { lsDaten = null; k.classList.add("versteckt"); k.innerHTML = ""; };
+  k.append(ok, mehr, weg);
+  k.scrollIntoView({ behavior: "smooth" });
+}
+
+async function lsBuchen(zeilen, lsNr, knopf) {
+  const zu = zeilen.filter(z => z.an && z.an.checked && !z.erledigt);
+  if (!zu.length) { meldung("ls-meldung", "Keine Position angehakt.", "fehler"); return; }
+  for (const z of zu) {   // erst alles pruefen, dann buchen
+    const n = parseInt(z.anzahl.value, 10), vf = z.verfall.value.trim();
+    if (!(n >= 1)) { meldung(z.mel.id, "Bitte die Zahl der gelieferten Gebinde angeben (1 bis 1000).", "fehler"); z.d.scrollIntoView(); return; }
+    if (vf && !/^\d{4}-\d{2}(-\d{2})?$/.test(vf)) { meldung(z.mel.id, "Verfall bitte als JJJJ-MM-TT.", "fehler"); z.d.scrollIntoView(); return; }
+  }
+  knopf.disabled = true; meldung("ls-meldung", "");
+  let gut = 0, fehler = 0;
+  for (const z of zu) {
+    const w = z.p.wahl, gemeinsam = { anzahl: parseInt(z.anzahl.value, 10), menge_je: zahlAus(z.menge), lagerort: z.ort.value, code: null, art_id: null,
+                                      charge: z.charge.value.trim() || null, verfall: z.verfall.value.trim() || null, lieferschein: lsNr || null, claude: true };
+    try {
+      const r = w.vb_id ? await rpc("bestellung_buchen", Object.assign({ vb_id: w.vb_id }, gemeinsam))
+                        : await rpc("lieferung_buchen", Object.assign({ pos_id: w.pos_id }, gemeinsam));
+      z.erledigt = true; z.an.checked = false; z.an.disabled = true; gut++;
+      meldung(z.mel.id, `Gebucht: ${r.anzahl} × ${r.name}` + (r.rest > 0 ? ` – noch ${zahl(r.rest)} bestellt.` : r.offen ? ` – noch ${r.offen} offen.` : "."), "ok");
+    } catch (x) {
+      fehler++; meldung(z.mel.id, x.offline ? "Ohne Netz lässt sich nichts buchen – bitte mit Netz noch einmal." : x.message, "fehler");
+    }
+  }
+  knopf.disabled = false;
+  meldung("ls-meldung", fehler ? `${gut} gebucht, ${fehler} nicht – siehe Hinweise an den Positionen.` : `${gut} Positionen gebucht. QR-Etiketten in Parodia drucken.`, fehler ? "fehler" : "ok");
+  try { const [l, v] = await Promise.all([rpc("lieferungen_offen"), rpc("bestellungen_offen", {})]); weListe = l.concat(v.map(vbPosition)); weZeigen(weListe); }
+  catch (x) { /* Liste beim naechsten Oeffnen */ }
+}
+
+// ---- Laborjournal fotografieren (Maurice 0.037, Idee 20): eine Seite des Papier-Laborbuchs -> Claude liest die Eintraege (festes Schema:
+// Art, Probe wie notiert, wortgetreuer Text, Menge, ggf. neue Probe) -> je Eintrag Vorschlag mit Probenwahl (proben_suchen) -> nur Angehaktes
+// nach „Übernehmen“: probe_notiz (Verlauf, „(Laborjournal) (Matucana) (Claude)“) bzw. probe_anlegen mit eltern. Das Foto wird nicht gespeichert.
+const LJ_ARTEN = ["Einwaage", "Extraktion", "Fraktion", "Säule", "Messung", "Beobachtung", "Sonstiges"];
+const LJ_VERLAUF = { Einwaage: "Entnahme", Extraktion: "Extraktion", Messung: "Messung" };   // sonst „Notiz“
+const LJ_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["lesbar", "datum", "hinweis", "eintraege"],
+  properties: {
+    lesbar: { type: "boolean" }, datum: ODER_NULL({ type: "string" }), hinweis: ODER_NULL({ type: "string" }),
+    eintraege: { type: "array", items: { type: "object", additionalProperties: false,
+      required: ["art", "probe", "text", "menge", "einheit", "neue_probe", "unsicher"],
+      properties: {
+        art: { type: "string", enum: LJ_ARTEN }, probe: ODER_NULL({ type: "string" }), text: { type: "string" },
+        menge: ODER_NULL({ type: "number" }), einheit: ODER_NULL({ type: "string", enum: PROBENEINHEITEN }),
+        neue_probe: ODER_NULL({ type: "object", additionalProperties: false, required: ["bezeichnung", "typ", "menge", "einheit"],
+          properties: { bezeichnung: { type: "string" }, typ: { type: "string", enum: ["Extrakt", "Fraktion", "Reinsubstanz/Standard"] },
+                        menge: ODER_NULL({ type: "number" }), einheit: ODER_NULL({ type: "string", enum: PROBENEINHEITEN }) } }),
+        unsicher: { type: "boolean" },
+      } } },
+  },
+};
+const LJ_SYSTEM = [
+  "Du liest auf einem Foto eine Seite aus dem handschriftlichen Laborjournal einer Arbeitsgruppe Pharmakognosie (Extraktion,",
+  "Säulenchromatographie, Fraktionen, Messungen). Gib nur wieder, was auf der Seite steht; nichts ergänzen, nichts deuten.",
+  "eintraege: jeder inhaltlich abgeschlossene Eintrag in der Reihenfolge der Seite. art: Einwaage, Extraktion, Fraktion (Fraktionen",
+  "vereinigt/erhalten), Säule (Säulenlauf, Laufmittel), Messung, Beobachtung (Farbe, Niederschlag, DC-Befund), sonst Sonstiges.",
+  "probe: Kennung oder Bezeichnung der Probe, wie sie notiert ist (z. B. „Thomas 2026-0041-OB“, „MeOH-Extrakt Opuntia“, „Fr. 12–18“),",
+  "sonst null. text: der Eintrag wortgetreu, Abkürzungen nur auflösen, wenn eindeutig (MeOH, EtOAc bleiben). menge und einheit: die",
+  "wichtigste Masse bzw. das Volumen des Eintrags (z. B. Ausbeute 2,3 g -> 2.3 und g), sonst null. neue_probe: nur wenn dabei ein",
+  "neues Produkt entstanden ist (Extrakt, Fraktion, Reinsubstanz) – mit Bezeichnung wie notiert, Typ, Menge und Einheit; sonst null.",
+  "unsicher: true, wenn Teile des Eintrags schwer lesbar sind. datum: Datum der Seite als JJJJ-MM-TT, falls notiert. lesbar: false,",
+  "wenn keine Laborjournal-Seite zu erkennen ist. hinweis: kurz, wenn etwas auffällt (durchgestrichen, Seite abgeschnitten), sonst null.",
+].join(" ");
+let ljDaten = [];   // [{ e: Eintrag von Claude, karte, wahl (select), notiz (checkbox), neu (checkbox), felder, erledigt }]
+
+$("lj-knopf").onclick = () => { ljDaten = []; $("lj-eintraege").innerHTML = ""; $("lj-unten").classList.add("versteckt"); $("lj-foto").value = ""; $("lj-foto").click(); };
+$("lj-weitere").onclick = () => { $("lj-foto").value = ""; $("lj-foto").click(); };
+$("lj-foto").onchange = async () => {
+  const datei = $("lj-foto").files[0];
+  if (!datei) return;
+  meldung("lj-meldung", "Claude liest die Seite …", "ok");
+  $("lj-knopf").disabled = true;
+  let e, hinweis = "";
+  try { ({ e, hinweis } = await claudeBild(datei, LJ_SYSTEM, LJ_SCHEMA, "Lies diese Seite aus dem Laborjournal.", 8000)); }
+  catch (x) { meldung("lj-meldung", x.offline ? "Für Claude braucht das Handy Netz." : x.message, "fehler"); return; }
+  finally { $("lj-knopf").disabled = false; }
+  if (!e.lesbar || !(e.eintraege || []).length) {
+    meldung("lj-meldung", "Auf dem Foto ist keine Laborjournal-Seite mit Einträgen zu erkennen" + (e.hinweis ? ": " + e.hinweis : "."), "fehler"); return;
+  }
+  for (const x of e.eintraege) await ljKarte(x, e.datum);
+  $("lj-unten").classList.remove("versteckt");
+  meldung("lj-meldung", [`${e.eintraege.length} Einträge gelesen – bitte prüfen und anhaken.`, e.hinweis, hinweis].filter(Boolean).join(" "), hinweis ? "fehler" : "ok");
+};
+
+async function ljProben(q) {   // Vorschlaege fuer die Probe (proben_suchen; Kennung exakt zuerst)
+  if (!q || q.trim().length < 2) return [];
+  try {
+    const l = await rpc("proben_suchen", { q: q.trim() });
+    return l.sort((a, b) => (b.kennung.toLowerCase() === q.trim().toLowerCase()) - (a.kennung.toLowerCase() === q.trim().toLowerCase()));
+  } catch (x) { return []; }
+}
+
+async function ljKarte(e, datum) {
+  const box = document.createElement("div"); box.className = "karte";
+  const kopf = document.createElement("b"); kopf.textContent = e.art + (e.unsicher ? " · schwer lesbar" : ""); box.appendChild(kopf);
+  const text = document.createElement("textarea"); text.rows = 3; text.value = (datum ? datum + ": " : "") + e.text; box.appendChild(text);
+  const such = document.createElement("input"); such.type = "text"; such.value = e.probe || ""; such.placeholder = "Probe suchen (Kennung, Bezeichnung)";
+  const wahl = document.createElement("select");
+  const fuellen = l => {
+    wahl.innerHTML = "";
+    const o0 = document.createElement("option"); o0.value = ""; o0.textContent = l.length ? "– Probe wählen –" : "keine Probe gefunden"; wahl.appendChild(o0);
+    for (const p of l) { const o = document.createElement("option"); o.value = p.probe_id; o.dataset.kennung = p.kennung; o.textContent = `${p.kennung} · ${p.bezeichnung || p.art || ""}`; wahl.appendChild(o); }
+    if (l.length) wahl.selectedIndex = 1;
+  };
+  const sk = document.createElement("button"); sk.type = "button"; sk.className = "leise"; sk.textContent = "Suchen";
+  sk.onclick = async () => { fuellen(await ljProben(such.value)); notiz.checked = !!wahl.value; };
+  const zs = document.createElement("div"); zs.className = "knopfreihe"; zs.append(such, sk); box.append(zs, wahl);
+  const notizL = document.createElement("label"); notizL.className = "klein"; notizL.style.display = "block";
+  const notiz = document.createElement("input"); notiz.type = "checkbox";
+  notizL.append(notiz, ` Als „${LJ_VERLAUF[e.art] || "Notiz"}“ in den Verlauf der Probe`); box.appendChild(notizL);
+  const z = { e, box, text, wahl, notiz, neu: null, felder: null, erledigt: false, mel: document.createElement("div") };
+  z.mel.id = "lj-m" + ljDaten.length + "-" + Date.now();
+  if (e.neue_probe) {
+    const np = e.neue_probe;
+    const neuL = document.createElement("label"); neuL.className = "klein"; neuL.style.display = "block";
+    const neu = document.createElement("input"); neu.type = "checkbox";
+    neuL.append(neu, " Neue Probe aus der gewählten Probe anlegen:"); box.appendChild(neuL);
+    const bez = document.createElement("input"); bez.type = "text"; bez.value = np.bezeichnung || "";
+    const typ = document.createElement("select");
+    for (const t of ["Extrakt", "Fraktion", "Reinsubstanz/Standard"]) { const o = document.createElement("option"); o.value = t; o.textContent = t; typ.appendChild(o); }
+    typ.value = np.typ || "Fraktion";
+    const menge = document.createElement("input"); menge.type = "text"; menge.inputMode = "decimal"; menge.value = np.menge == null ? "" : String(np.menge).replace(".", ",");
+    const einheit = document.createElement("select");
+    for (const u of PROBENEINHEITEN) { const o = document.createElement("option"); o.value = u; o.textContent = u; einheit.appendChild(o); }
+    einheit.value = np.einheit || "g";
+    const r = document.createElement("div"); r.className = "knopfreihe"; r.append(typ, menge, einheit);
+    box.append(bez, r);
+    z.neu = neu; z.felder = { bez, typ, menge, einheit };
+  }
+  box.appendChild(z.mel);
+  $("lj-eintraege").appendChild(box);
+  ljDaten.push(z);
+  fuellen(await ljProben(e.probe || ""));
+  notiz.checked = !!wahl.value;
+}
+
+$("lj-uebernehmen").onclick = async () => {
+  const knopf = $("lj-uebernehmen"); knopf.disabled = true;
+  let gut = 0, fehler = 0;
+  for (const z of ljDaten) {
+    if (z.erledigt || !(z.notiz.checked || (z.neu && z.neu.checked))) continue;
+    const opt = z.wahl.options[z.wahl.selectedIndex];
+    if (!z.wahl.value) { fehler++; meldung(z.mel.id, "Bitte zuerst eine Probe wählen.", "fehler"); continue; }
+    try {
+      const teile = [];
+      if (z.notiz.checked) {
+        await rpc("probe_notiz", { probe_id: Number(z.wahl.value), text: z.text.value.trim(), art: LJ_VERLAUF[z.e.art] || "Notiz", claude: true });
+        teile.push("im Verlauf");
+      }
+      if (z.neu && z.neu.checked) {
+        const f = z.felder;
+        const r = await rpc("probe_anlegen", { bezeichnung: f.bez.value.trim(), typ: f.typ.value, menge: zahlAus(f.menge), einheit: f.einheit.value,
+                                               bemerkung: z.text.value.trim(), eltern: opt.dataset.kennung, claude: true });
+        teile.push("neue Probe " + r.kennung);
+      }
+      z.erledigt = true; gut++;
+      z.box.querySelectorAll("input, select, textarea, button").forEach(x => x.disabled = true);
+      meldung(z.mel.id, "✓ Übernommen: " + teile.join(", "), "ok");
+    } catch (x) {
+      fehler++; meldung(z.mel.id, x.offline ? "Ohne Netz lässt sich nichts speichern – bitte mit Netz noch einmal." : x.message, "fehler");
+    }
+  }
+  knopf.disabled = false;
+  meldung("lj-meldung", fehler ? `${gut} übernommen, ${fehler} nicht – siehe Hinweise an den Einträgen.` : (gut ? `${gut} Einträge übernommen.` : "Nichts angehakt."), fehler ? "fehler" : "ok");
+};
+
+// ---- Claude als Laborassistent (Maurice 0.036, Idee 18): Gespraech mit Werkzeugen ueber die vorhandenen Matucana-Funktionen. Lesende
+// Werkzeuge rufen sie direkt; schreibende (verbrauch_melden, lagerort_setzen, probe_anlegen) zeigen nur einen Vorschlag – ausgefuehrt wird
+// erst nach dem Antippen von „✓ Ausführen“, mit claude = true (Protokoll „(Claude)“, sichtbar in claude_aenderungen des Connectors).
+const ASS_SYSTEM = [
+  "Du bist der Laborassistent der App Matucana (ScienceHub, Arbeitsgruppe Pharmakognosie) auf dem Handy. Antworte kurz (1–4 Sätze) in der",
+  "Sprache der Person. Fakten (Lagerorte, Mengen, Kennungen, Termine) nur aus den Werkzeugen – nie raten; bei mehreren Treffern nachfragen.",
+  "Schreibende Werkzeuge (verbrauch_melden, lagerort_setzen, probe_anlegen) führen nichts aus: sie zeigen der Person einen Vorschlag, den sie",
+  "bestätigen muss. Sag danach „Bitte bestätige den Vorschlag“ – nie, dass etwas erledigt sei. Meldungen in eckigen Klammern am Anfang einer",
+  "Nachricht sagen dir, was die Person bestätigt oder abgelehnt hat. Einheiten wie in ScienceHub (g, mg, mL, L, Stück).",
+].join(" ");
+const OBJ = (props, pflicht) => ({ type: "object", properties: props, required: pflicht || [], additionalProperties: false });
+const ASS_WERKZEUGE = [
+  { name: "artikel_suchen", rpc: "artikel_suchen", arg: e => ({ q: e.q }), description: "Chemikalien, Lösemittel, Verbrauchsmaterial in Parodia suchen (Name, CAS, Artikelnummer oder Lagerort). Liefert Artikel mit offenen Gebinden: je Gebinde geb_id, Lagerort, Füllstand.", input_schema: OBJ({ q: { type: "string" } }, ["q"]) },
+  { name: "gebinde_holen", rpc: "gebinde_holen", arg: e => ({ geb_id: e.geb_id }), description: "Ein Gebinde mit Artikel, Lagerort, Füllstand und Status.", input_schema: OBJ({ geb_id: { type: "integer" } }, ["geb_id"]) },
+  { name: "proben_suchen", rpc: "proben_suchen", arg: e => ({ q: e.q }), description: "Proben in Obregonia suchen (Kennung, Bezeichnung, Art, Lagerort).", input_schema: OBJ({ q: { type: "string" } }, ["q"]) },
+  { name: "probe_holen", rpc: "probe_holen", arg: e => ({ p: e.kennung }), description: "Eine Probe mit Lagerort, Menge, Verlauf (Kennung wie „Erika 2026-0041-OB“).", input_schema: OBJ({ kennung: { type: "string" } }, ["kennung"]) },
+  { name: "geraete_belegung", rpc: "buchungen", arg: e => ({ tage: Math.min(Math.max(e.tage || 1, 1), 14) }), description: "Gerätebuchungen (openIRIS) von heute für die nächsten Tage.", input_schema: OBJ({ tage: { type: "integer", minimum: 1, maximum: 14 } }) },
+  { name: "was_ist_leer", rpc: "leer_liste", arg: () => ({}), description: "Artikel unter Mindestbestand oder bald knapp.", input_schema: OBJ({}) },
+  { name: "verbrauch_melden", schreibt: true, description: "VORSCHLAG: Verbrauch aus einem Gebinde melden (geb_id aus artikel_suchen). Die Person muss bestätigen.", input_schema: OBJ({ geb_id: { type: "integer" }, menge: { type: "number" }, bemerkung: { type: "string" } }, ["geb_id", "menge"]) },
+  { name: "lagerort_setzen", schreibt: true, description: "VORSCHLAG: Lagerort einer Probe ändern. Die Person muss bestätigen.", input_schema: OBJ({ kennung: { type: "string" }, lagerort: { type: "string" } }, ["kennung", "lagerort"]) },
+  { name: "probe_anlegen", schreibt: true, description: "VORSCHLAG: neue Probe anlegen, z. B. ein Extrakt aus einer Ausgangsprobe (Kennung). Die Person muss bestätigen.", input_schema: OBJ({ bezeichnung: { type: "string" }, typ: { type: "string", enum: ["Pflanzenmaterial", "Extrakt", "Fraktion", "Reinsubstanz/Standard", "Lösung", "Sonstiges"] }, menge: { type: "number" }, einheit: { type: "string", enum: ["mg", "g", "kg", "µL", "mL", "L", "Stück"] }, ausgangsprobe: { type: "string" }, lagerort: { type: "string" }, bemerkung: { type: "string" } }, ["bezeichnung", "typ"]) },
+];
+let assVerlauf = [], assNotizen = [], assLaeuft = false;
+
+function assBlase(text, art) {
+  const d = document.createElement("div"); d.className = "blase " + art; d.textContent = text;
+  $("ass-verlauf").appendChild(d); d.scrollIntoView({ behavior: "smooth", block: "end" });
+  return d;
+}
+
+function assKuerzen() {   // Verlauf begrenzen: von vorn bis zu einer Nutzer-Nachricht mit Text kuerzen (Werkzeug-Paare bleiben ganz)
+  while (assVerlauf.length > 40) {
+    assVerlauf.shift();
+    while (assVerlauf.length && !(assVerlauf[0].role === "user" && typeof assVerlauf[0].content === "string")) assVerlauf.shift();
+  }
+}
+
+async function assAnfrage(t) {
+  const kopf = { "x-api-key": t.ticket, "anthropic-version": "2023-06-01", "content-type": "application/json" };
+  const anfrage = { model: t.modell, max_tokens: 3000,
+                    system: ASS_SYSTEM + ` Heute ist ${heuteText()}. Angemeldet: ${ich ? ich.name : "?"} (${ich ? ich.rolle : "?"}).`,
+                    tools: ASS_WERKZEUGE.map(w => ({ name: w.name, description: w.description, input_schema: w.input_schema })),
+                    messages: assVerlauf, output_config: { effort: "low" } };
+  if (t.modell !== "claude-haiku-5-5") { anfrage.fallbacks = "default"; kopf["anthropic-beta"] = "server-side-fallback-2026-07-01"; }
+  const r = await netz(`${K.url}/functions/v1/claude-vermittler/v1/messages`, { method: "POST", headers: kopf, body: JSON.stringify(anfrage) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && j.error && j.error.message) || `Claude: Fehler ${r.status}`);
+  if (j.stop_reason === "refusal") throw new Error("Claude hat die Anfrage abgelehnt.");
+  return j;
+}
+
+async function assSenden(text) {
+  text = (text || "").trim();
+  if (!text || assLaeuft) return;
+  assLaeuft = true; $("ass-senden").disabled = true; meldung("ass-meldung", "");
+  assBlase(text, "ich");
+  const inhalt = (assNotizen.length ? assNotizen.join("\n") + "\n\n" : "") + text;
+  assNotizen = [];
+  assVerlauf.push({ role: "user", content: inhalt });
+  const warte = assBlase("…", "claude");
+  try {
+    const t = await rpc("claude_ticket", {});
+    for (let runde = 0; runde < 8; runde++) {
+      const j = await assAnfrage(t);
+      assVerlauf.push({ role: "assistant", content: j.content });
+      const txt = (j.content || []).filter(b => b.type === "text").map(b => b.text).join("").trim();
+      if (txt) assBlase(txt, "claude");
+      if (j.stop_reason !== "tool_use") break;
+      const ergebnisse = [];
+      for (const b of j.content.filter(b => b.type === "tool_use")) ergebnisse.push(await assWerkzeug(b));
+      assVerlauf.push({ role: "user", content: ergebnisse });
+    }
+    const h = budgetHinweis(t);
+    if (h) meldung("ass-meldung", h, "fehler");
+  } catch (e) {
+    assVerlauf.pop();   // die Frage nicht ohne Antwort im Verlauf lassen
+    assBlase(e.offline ? "Für Claude braucht das Handy Netz." : e.message, "fehler");
+  } finally {
+    warte.remove(); assKuerzen();
+    assLaeuft = false; $("ass-senden").disabled = false;
+  }
+}
+
+async function assWerkzeug(b) {   // -> tool_result
+  const w = ASS_WERKZEUGE.find(x => x.name === b.name);
+  const ergebnis = (inhalt, fehler) => ({ type: "tool_result", tool_use_id: b.id, content: typeof inhalt === "string" ? inhalt : JSON.stringify(inhalt).slice(0, 8000), is_error: !!fehler });
+  if (!w) return ergebnis(`Unbekanntes Werkzeug ${b.name}`, true);
+  try {
+    if (!w.schreibt) return ergebnis(await rpc(w.rpc, w.arg(b.input || {})));
+    const v = await assVorschlagBauen(w.name, b.input || {});
+    assVorschlagZeigen(v);
+    return ergebnis(`Vorschlag angezeigt: ${v.text} – noch NICHT ausgeführt; die Person muss bestätigen.`);
+  } catch (e) {
+    return ergebnis(e.message || String(e), true);
+  }
+}
+
+async function assVorschlagBauen(name, e) {   // Vorschlag mit gelesenen Angaben (Name, Fuellstand, Probe) und dem Aufruf fuer die Bestaetigung
+  if (name === "verbrauch_melden") {
+    if (!(e.menge > 0)) throw new Error("Menge fehlt oder ist nicht größer 0.");
+    const g = await rpc("gebinde_holen", { geb_id: e.geb_id });
+    const gb = (g.gebinde || [])[0] || {};
+    return { text: `Verbrauch melden: ${zahl(e.menge)} ${g.einheit || ""} aus ${g.name}, ${gb.behaelter || "Gebinde"} (${gb.lagerort || "ohne Lagerort"}, noch ${zahl(gb.menge)} ${g.einheit || ""})`,
+             rpc: "verbrauch_melden", arg: { geb_id: e.geb_id, menge: e.menge, bemerkung: e.bemerkung || "über den Assistenten (Matucana)", claude: true } };
+  }
+  if (name === "lagerort_setzen") {
+    const p = await rpc("probe_holen", { p: e.kennung });
+    if (!p || !p.probe_id) throw new Error(`Probe „${e.kennung}“ nicht gefunden.`);
+    return { text: `Lagerort von ${p.kennung} (${p.bezeichnung || ""}): ${p.lagerort || "–"} → ${e.lagerort}`, rpc: "lagerort_setzen",
+             arg: { probe_id: p.probe_id, lagerort: e.lagerort, claude: true } };
+  }
+  if (name === "probe_anlegen") {
+    let aus = null;
+    if (e.ausgangsprobe) {
+      aus = await rpc("probe_holen", { p: e.ausgangsprobe });
+      if (!aus || !aus.probe_id) throw new Error(`Ausgangsprobe „${e.ausgangsprobe}“ nicht gefunden.`);
+    }
+    return { text: `Neue Probe: ${e.typ} „${e.bezeichnung}“` + (e.menge != null ? `, ${zahl(e.menge)} ${e.einheit || ""}` : "") + (aus ? ` aus ${aus.kennung}` : "")
+                   + (e.lagerort ? `, Lagerort ${e.lagerort}` : ""),
+             rpc: "probe_anlegen", arg: { bezeichnung: e.bezeichnung, typ: e.typ, menge: e.menge ?? null, einheit: e.einheit || null, lagerort: e.lagerort || null,
+                                          bemerkung: e.bemerkung || null, eltern: aus ? aus.kennung : null, claude: true } };
+  }
+  throw new Error("Unbekannter Vorschlag");
+}
+
+function assVorschlagZeigen(v) {
+  const d = document.createElement("div"); d.className = "vorschlag";
+  const t = document.createElement("div"); t.textContent = "Vorschlag: " + v.text; d.appendChild(t);
+  const reihe = document.createElement("div"); reihe.className = "knopfreihe";
+  const ja = document.createElement("button"); ja.type = "button"; ja.className = "haupt halb"; ja.textContent = "✓ Ausführen";
+  const nein = document.createElement("button"); nein.type = "button"; nein.className = "haupt halb hell"; nein.textContent = "✗ Nein";
+  reihe.append(ja, nein); d.appendChild(reihe);
+  const m = document.createElement("div"); d.appendChild(m);
+  ja.onclick = async () => {
+    ja.disabled = nein.disabled = true;
+    try {
+      const r = await rpc(v.rpc, v.arg);
+      const kurz = r && r.kennung ? ` (${r.kennung})` : r && r.rest != null ? ` (Rest ${zahl(r.rest)})` : "";
+      m.className = "meldung ok"; m.textContent = "✓ Ausgeführt" + kurz;
+      assNotizen.push(`[Bestätigt und ausgeführt: ${v.text}${kurz}]`);
+    } catch (e) {
+      ja.disabled = nein.disabled = false;
+      m.className = "meldung fehler"; m.textContent = e.offline ? "Ohne Netz nicht ausgeführt – bitte mit Netz noch einmal." : e.message;
+    }
+  };
+  nein.onclick = () => { ja.disabled = nein.disabled = true; m.className = "meldung fehler"; m.textContent = "Nicht ausgeführt."; assNotizen.push(`[Abgelehnt: ${v.text}]`); };
+  $("ass-verlauf").appendChild(d); d.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+$("ass-senden").onclick = () => { const t = $("ass-text").value; $("ass-text").value = ""; assSenden(t); };
+$("ass-text").onkeydown = ev => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("ass-senden").click(); } };
+$("ass-neu").onclick = () => { assVerlauf = []; assNotizen = []; $("ass-verlauf").innerHTML = ""; meldung("ass-meldung", ""); };
+(function () {   // Spracheingabe, wenn der Browser sie hat
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+  $("ass-sprechen").classList.remove("versteckt"); $("ass-sprach-hinweis").classList.remove("versteckt");
+  $("ass-sprechen").onclick = () => {
+    const rec = new SR(); rec.lang = SPRACHE === "en" ? "en-US" : "de-DE"; rec.interimResults = false; rec.maxAlternatives = 1;
+    $("ass-sprechen").disabled = true;
+    rec.onresult = ev => { $("ass-text").value = ev.results[0][0].transcript; };
+    rec.onerror = ev => meldung("ass-meldung", `Spracheingabe: ${ev.error}`, "fehler");
+    rec.onend = () => { $("ass-sprechen").disabled = false; };
+    rec.start();
+  };
+})();
+
 // ---- Proben-Inventur (Obregonia, OB-8, ab Maurice 0.027): Lagerort scannen oder waehlen, dann die Proben dort scannen (der Scanner
 // startet nach jedem Treffer neu, bis „Abbrechen“). Vergleich vorab im Handy mit der Liste des Servers (proben_inventur_liste);
 // „Ergebnis senden“ (proben_inventur_melden) prueft alle Codes im Server und traegt Verlauf und Protokoll ein.
@@ -2389,6 +3110,47 @@ const EN = {
   "Ohne Netz lassen sich Proben nur über das QR-Etikett zuordnen.": "Without network, samples can only be assigned via the QR label.",
   "Das Foto passt nicht mehr in den Speicher des Handys – bitte mit Netz noch einmal „Hochladen“ tippen.":
     "The photo no longer fits into the phone’s storage – please tap “Upload” again when online.",
+  "🏷 Etikett mit Claude lesen": "🏷 Read label with Claude", "Claude liest das Etikett …": "Claude is reading the label …",
+  "Für Claude braucht das Handy Netz.": "Claude needs the phone to be online.", "Auf dem Foto ist kein Etikett zu erkennen.": "No label can be seen in the photo.",
+  "Vom Etikett gelesen (Claude)": "Read from the label (Claude)",
+  "Das Foto ging über den ScienceHub-Vermittler an Claude (Anthropic) und wird nicht gespeichert. Die Angaben sind KI-gelesen – bitte prüfen, orange markierte besonders.":
+    "The photo went to Claude (Anthropic) via the ScienceHub proxy and is not stored. The values were read by AI – please check them, especially those marked orange.",
+  "Lieferant / Hersteller": "Supplier / manufacturer", "Charge": "Lot", "Verwendbar bis (JJJJ-MM-TT)": "Use by (YYYY-MM-DD)",
+  "Schon im Bestand?": "Already in stock?", "＋ Gebinde zu diesem Artikel": "＋ Container for this item", "＋ Als neuen Artikel anlegen": "＋ Create as new item",
+  "📷 Neues Foto": "📷 New photo", "Ohne Netz lässt sich nichts anlegen – bitte mit Netz noch einmal.": "Nothing can be created without network – please try again online.",
+  "Claude hat das Foto nicht ausgewertet – bitte ein anderes Foto versuchen.": "Claude did not evaluate the photo – please try another photo.",
+  "Die Antwort von Claude war unvollständig – bitte noch einmal versuchen.": "Claude’s answer was incomplete – please try again.",
+  "Die Antwort von Claude ließ sich nicht lesen – bitte noch einmal versuchen.": "Claude’s answer could not be read – please try again.",
+  "Claude ist für dieses Konto nicht freigeschaltet.": "Claude is not enabled for this account.", "Das Monatsbudget für Claude ist aufgebraucht.": "The monthly Claude budget is used up.",
+  "Mit einem Nur-Lesen-Konto kann nichts erfasst werden.": "A read-only account cannot record anything.",
+  "📄 Lieferschein mit Claude lesen": "📄 Read delivery note with Claude", "Claude liest den Lieferschein …": "Claude is reading the delivery note …",
+  "Vom Lieferschein gelesen (Claude)": "Read from the delivery note (Claude)",
+  "Das Foto ging über den ScienceHub-Vermittler an Claude (Anthropic) und wird nicht gespeichert. Die Angaben sind KI-gelesen – bitte prüfen, orange markierte besonders. Gebucht wird nur, was angehakt ist.":
+    "The photo went to Claude (Anthropic) via the ScienceHub proxy and is not stored. The values were read by AI – please check them, especially those marked orange. Only ticked lines are booked.",
+  "Lieferscheinnummer (kommt in den Bestand)": "Delivery note number (stored with the stock)", "Gebinde": "Containers", "buchen": "book",
+  "Keine passende Bestellung gefunden – einzeln über die Liste buchen oder in Parodia auf die Bestellliste setzen.":
+    "No matching order found – book it individually from the list or add it to the order list in Parodia.",
+  "🔍 In den Bestellungen suchen": "🔍 Search orders", "Zur Bestellung gehört noch kein Artikel – bitte zuerst wählen oder anlegen.":
+    "This order has no item yet – please choose or create one first.", "Artikel wählen …": "Choose item …",
+  "✓ Angehakte Positionen buchen": "✓ Book ticked lines", "📷 Weitere Seite": "📷 Next page", "Verwerfen": "Discard",
+  "Keine Position angehakt.": "No line ticked.", "Ohne Netz lässt sich nichts buchen – bitte mit Netz noch einmal.": "Nothing can be booked without network – please try again online.",
+  "Einstufung vom Etikett (mit dem SDB prüfen)": "Classification from the label (check against the SDS)", "Reinheit / Qualität": "Purity / grade",
+  "Summenformel": "Molecular formula", "Signalwort": "Signal word", "Piktogramme (GHS01 … GHS09)": "Pictograms (GHS01 … GHS09)", "H-Sätze": "H statements",
+  "P-Sätze": "P statements", " Einstufung und Angaben in den vorhandenen Artikel übernehmen (nur leere Felder)": " Copy classification and details into the existing item (empty fields only)",
+  "Gefahr": "Danger", "Achtung": "Warning", "Auf dem Foto ist kein Lieferschein mit Positionen zu erkennen.": "No delivery note with lines can be seen in the photo.",
+  "Assistent": "Assistant", "➤ Senden": "➤ Send", "🎙 Sprechen": "🎙 Speak", "Neues Gespräch": "New conversation", "Frage oder Auftrag …": "Question or task …",
+  "✓ Ausführen": "✓ Execute", "✗ Nein": "✗ No", "Nicht ausgeführt.": "Not executed.", "✓ Ausgeführt": "✓ Executed",
+  "Laborjournal": "Lab notebook", "📷 Seite fotografieren": "📷 Photograph page", "✓ Angehakte übernehmen": "✓ Apply ticked entries",
+  "📷 Weitere Seite": "📷 Further page", "Claude liest die Seite …": "Claude is reading the page …", "– Probe wählen –": "– choose sample –",
+  "keine Probe gefunden": "no sample found", "Probe suchen (Kennung, Bezeichnung)": "Search sample (ID, name)",
+  " Neue Probe aus der gewählten Probe anlegen:": " Create new sample from the chosen sample:", "Bitte zuerst eine Probe wählen.": "Please choose a sample first.",
+  "Nichts angehakt.": "Nothing ticked.", "Ohne Netz lässt sich nichts speichern – bitte mit Netz noch einmal.": "Nothing can be saved offline – please try again with a connection.",
+  "Eine Seite aus dem Laborjournal fotografieren: Claude liest Einwaagen, Extraktionen, Fraktionen und Beobachtungen und schlägt vor, zu welcher Probe sie gehören. Gespeichert wird nur, was du anhakst, und erst nach „Übernehmen“ – als Eintrag im Verlauf der Probe bzw. als neue Probe. Das Foto wird nicht gespeichert.":
+    "Photograph a page of the lab notebook: Claude reads weighings, extractions, fractions and observations and suggests which sample they belong to. Only what you tick is saved, and only after “Apply” – as an entry in the sample history or as a new sample. The photo is not stored.",
+  "Spracheingabe über die Spracherkennung des Browsers (bei Chrome über Google).": "Voice input uses the browser’s speech recognition (in Chrome via Google).",
+  "Frag z. B. „Wo steht das Methanol?“, „Melde 25 mL Methanol aus Gebinde 3“, „Leg 2,3 g Extrakt aus Probe Erika 2026-0041-OB an“ oder „Wann ist das NMR frei?“. Änderungen schlägt Claude nur vor – ausgeführt wird erst, wenn du bestätigst. Die Fragen gehen über den ScienceHub-Vermittler an Claude (Anthropic).":
+    "Ask e.g. “Where is the methanol?”, “Report 25 mL methanol from container 3”, “Create 2.3 g extract from sample Erika 2026-0041-OB” or “When is the NMR free?”. Claude only proposes changes – nothing happens until you confirm. Questions go to Claude (Anthropic) via the ScienceHub proxy.",
+  "Claude hat die Anfrage abgelehnt.": "Claude declined the request.", "Ohne Netz nicht ausgeführt – bitte mit Netz noch einmal.": "Not executed without network – please try again online.",
   // Meldungen des Servers
   "nicht angemeldet": "not signed in", "kein ScienceHub-Konto zu dieser Anmeldung": "no ScienceHub account for this sign-in",
   "Mit einem Nur-Lesen-Konto kann nichts geändert werden.": "A read-only account cannot change anything.",
@@ -2478,7 +3240,15 @@ const EN_MUSTER = [
   [/^Neu erfasst und gezählt: (.*)\.$/, "Newly recorded and counted: $1."], [/^Zugeordnet: (.*) – jetzt bestätigen oder zählen\.$/, "Assigned: $1 – now confirm or count."],
   [/^Die Kamera ließ sich nicht öffnen \((.*)\)\. Bitte den Zugriff auf die Kamera erlauben\.$/, "The camera could not be opened ($1). Please allow camera access."],
   [/^Hochgeladen \((\d+) kB\)\. In Echinopsis unter Rhipsalis → DC als Entwurf\.$/, "Uploaded ($1 kB). In Echinopsis under Rhipsalis → TLC as a draft."],
-  [/^Anmeldung fehlgeschlagen \((\d+)\)$/, "Sign-in failed ($1)"], [/^Fehler (\d+)$/, "Error $1"],
+  [/^Anmeldung fehlgeschlagen \((\d+)\)$/, "Sign-in failed ($1)"], [/^Auf dem Foto ist kein Etikett zu erkennen: (.*)$/, "No label can be seen in the photo: $1"], [/^Hinweis: (\d+) % des Claude-Monatsbudgets verbraucht – noch (.+) USD\.$/, "Note: $1 % of the monthly Claude budget used – $2 USD left."], [/^Vorschlag: (.*)$/, "Proposal: $1"], [/^✓ Ausgeführt (.*)$/, "✓ Executed $1"], [/^Spracheingabe: (.*)$/, "Voice input: $1"],
+  [/^Auf dem Foto ist kein Lieferschein mit Positionen zu erkennen: (.*)$/, "No delivery note with lines can be seen in the photo: $1"],
+  [/^→ Bestellt: (.*)$/, "→ Ordered: $1"], [/^→ Offen: (.*)$/, "→ Open: $1"], [/^→ Vergangene Bestellung: (.*)$/, "→ Past order: $1"],
+  [/^Lieferschein (.+)$/, "Delivery note $1"], [/^Einheit auf dem Lieferschein \((.+)\) weicht vom Artikel \((.+)\) ab – Menge bitte umrechnen\.$/, "Unit on the delivery note ($1) differs from the item ($2) – please convert the quantity."],
+  [/^(\d+) gebucht, (\d+) nicht – siehe Hinweise an den Positionen\.$/, "$1 booked, $2 not – see the notes at the lines."],
+  [/^(\d+) Positionen gebucht\. QR-Etiketten in Parodia drucken\.$/, "$1 lines booked. Print QR labels in Parodia."],
+  [/^(.*) Ergänzt im Artikel: (.*)\.$/, "$1 Added to the item: $2."], [/^(.*) Einstufung nicht übernommen: (.*)$/, "$1 Classification not copied: $2"],
+  [/^Außerdem auf dem Etikett: (.*) – GHS und Reinheit in Parodia am PC ergänzen\.$/, "Also on the label: $1 – add GHS and purity in Parodia on the PC."],
+  [/^Claude: Fehler (\d+)$/, "Claude: error $1"], [/^gefunden über (.+)$/, "found via $1"], [/^Fehler (\d+)$/, "Error $1"],
   [/^Bahn (\d+)$/, "Lane $1"], [/^Proben-Etikett für Bahn (\d+)$/, "Sample label for lane $1"], [/^Probe #(\d+)$/, "Sample #$1"],
   [/^Ungültige Plattengeometrie: (.*)$/, "Invalid plate geometry: $1"],
   [/^(\d+) von (\d+) erwarteten Proben gescannt$/, "$1 of $2 expected samples scanned"], [/^\? (.+) – nicht an diesem Lagerort erwartet$/, "? $1 – not expected at this location"],
@@ -2493,6 +3263,13 @@ const EN_MUSTER = [
   [/^Bediener (.+)$/, "operator $1"], [/^(\d+) von (\d+) Läufen$/, "$1 of $2 runs"], [/^Soll (.+)$/, "set $1"],
   [/^quittiert von (.*)$/, "acknowledged by $1"],
   [/^Das Gerät meldet sich seit (.+) nicht mehr – der Befehl käme nicht an\.$/, "The instrument has not reported since $1 – the command would not arrive."],
+  [/^(\d+) Einträge gelesen – bitte prüfen und anhaken\.(.*)$/, "$1 entries read – please check and tick.$2"],
+  [/^ Als „(.+)“ in den Verlauf der Probe$/, (m, a) => ` As “${({ Notiz: "Note", Entnahme: "Removal", Extraktion: "Extraction", Messung: "Measurement" })[a] || a}” in the sample history`],
+  [/^✓ Übernommen: (.+)$/, (m, a) => "✓ Applied: " + a.replace("im Verlauf", "in history").replace("neue Probe", "new sample")],
+  [/^(\d+) übernommen, (\d+) nicht – siehe Hinweise an den Einträgen\.$/, "$1 applied, $2 not – see notes at the entries."],
+  [/^(\d+) Einträge übernommen\.$/, "$1 entries applied."],
+  [/^Auf dem Foto ist keine Laborjournal-Seite mit Einträgen zu erkennen(.*)$/, "No lab notebook page with entries recognisable in the photo$1"],
+  [/^(Einwaage|Extraktion|Fraktion|Säule|Messung|Beobachtung|Sonstiges)( · schwer lesbar)?$/, (m, a, b) => ({ Einwaage: "Weighing", Extraktion: "Extraction", Fraktion: "Fraction", Säule: "Column", Messung: "Measurement", Beobachtung: "Observation", Sonstiges: "Other" })[a] + (b ? " · hard to read" : "")],
 ];
 function en(t) {
   if (SPRACHE !== "en" || !t || !/[A-Za-zÄÖÜäöüß]/.test(t)) return t;
